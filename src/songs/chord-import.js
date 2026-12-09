@@ -592,6 +592,20 @@ export function parsePasteText(text) {
     while ((m = wre.exec(lyric))) words.push({ t: m[0], i0: m.index - leadWs, i1: m.index + m[0].length - 1 - leadWs });
     const off = Math.min(0, L - cur.text.length);
     const line = lineByIdx.get(lyrIdx);
+    const place = (c, pos) => {
+      if (line.chords.some((x) => x.pos === pos)) {
+        const alt = pos + words.find((w) => w.i0 === pos)?.t.length - 1; // second chord on the same word: word's end
+        if (alt > pos && !line.chords.some((x) => x.pos === alt)) pos = alt;
+        else {
+          unanchored.push(c.t);
+          return;
+        }
+      }
+      line.chords.push({ pos, chord: c.t });
+    };
+    // pass A: column alignment (monospace spacing preserved, e.g. Tab4U)
+    const placed = [];
+    const base = line.chords.length;
     for (const c of rowChords) {
       const logIdx = L - 1 - (c.c1 + off) - leadWs; // RTL: chord right edge over word right edge
       let best = null;
@@ -602,17 +616,34 @@ export function parsePasteText(text) {
         if (d < bd) { bd = d; best = w; }
       }
       if (best && bd <= Math.max(6, best.t.length + 3)) {
-        let pos = best.i0;
-        if (line.chords.some((x) => x.pos === pos)) {
-          const alt = pos + best.t.length - 1; // second chord on the same word: word's end
-          if (!line.chords.some((x) => x.pos === alt)) pos = alt;
-          else {
-            unanchored.push(c.t);
-            continue;
-          }
-        }
-        line.chords.push({ pos, chord: c.t });
-      } else unanchored.push(c.t);
+        placed.push({ c, pos: best.i0 });
+      } else placed.push({ c, pos: null });
+    }
+    // column alignment is trustworthy only when it anchors most of the row in
+    // reading order; a collapsed PDF copy fails both and gets the sequential map.
+    // Hebrew rows are visual: chord string order runs left-to-right, so
+    // positions fall; English rows rise.
+    const rtlLyric = HEB.test(lyric);
+    const anchoredPos = placed.filter((p) => p.pos !== null).map((p) => p.pos);
+    const monotonic = anchoredPos.every((p, i) => i === 0 || (rtlLyric ? p < anchoredPos[i - 1] : p > anchoredPos[i - 1]));
+    const columnOk = placed.length < 2 || (anchoredPos.length >= placed.length * 0.8 && monotonic);
+    if (columnOk) {
+      for (const p of placed) {
+        if (p.pos === null) unanchored.push(p.c.t);
+        else place(p.c, p.pos);
+      }
+    } else {
+      // pass B: spacing lost — spread the row's chords over the words in
+      // reading order (same logical order in both RTL and LTR)
+      line.chords.length = base; // discard pass A's partial anchors
+      const M = words.length;
+      const N = rowChords.length;
+      rowChords.forEach((c, k) => {
+        if (!M) { unanchored.push(c.t); return; }
+        const wi = Math.round((k * (M - 1)) / Math.max(N - 1, 1));
+        const w = words[rtlLyric ? M - 1 - wi : wi]; // Hebrew rows run right-to-left
+        place(c, w.i0);
+      });
     }
   }
 
