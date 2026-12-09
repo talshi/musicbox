@@ -1166,10 +1166,17 @@ body {
   margin-top: 6px;
 }
 
+.song-card-popular .song-card-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
 .song-card-popular .song-card-title::after {
   content: "＋";
   color: var(--accent);
-  margin-inline-start: 6px;
+  flex: 0 0 auto;
 }
 
 /* editor */
