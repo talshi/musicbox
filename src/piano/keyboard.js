@@ -424,18 +424,35 @@ export class PianoKeyboard {
     window.addEventListener("keyup", this._onKeyUp);
   }
 
-  /** Kids mode: tint white keys by pitch class (Boomwhackers colors). */
+  /** Kids mode: a small pitch-colored dot on each white key (like stickers). */
   setKeyColors(on) {
     this.keyColorsOn = on;
-    for (const [midi, key] of this.keysByMidi) {
-      if (isBlack(midi)) continue;
-      const colors = PITCH_COLORS[midi % 12];
-      if (on && colors) {
-        key.style.setProperty("--kid-color", colors[0]);
-        key.style.setProperty("--kid-color-active", colors[1]);
-      } else {
-        key.style.removeProperty("--kid-color");
-        key.style.removeProperty("--kid-color-active");
+    this.#renderKidDots();
+  }
+
+  /** Draw pitch dots and the Middle C marker; the marker replaces C4's dot. */
+  #renderKidDots() {
+    for (const el of this.keyboardEl.querySelectorAll(".pitch-dot, .mid-c-dot")) {
+      el.remove();
+    }
+    if (this.keyColorsOn) {
+      for (const [midi, key] of this.keysByMidi) {
+        if (isBlack(midi)) continue;
+        if (this.middleCOn && midi === BASE_MIDI) continue; // marker replaces it
+        const colors = PITCH_COLORS[midi % 12];
+        if (!colors) continue;
+        const dot = document.createElement("span");
+        dot.className = "pitch-dot";
+        dot.style.background = colors[0];
+        key.appendChild(dot);
+      }
+    }
+    if (this.middleCOn) {
+      const key = this.keysByMidi.get(BASE_MIDI);
+      if (key) {
+        const dot = document.createElement("span");
+        dot.className = "mid-c-dot";
+        key.appendChild(dot);
       }
     }
   }
@@ -460,15 +477,11 @@ export class PianoKeyboard {
     });
   }
 
-  /** Kids mode: dot marker on Middle C (C4, midi 60). */
+  /** Kids mode: ringed marker on Middle C (C4, midi 60), distinct from the
+      pitch dots. */
   setMiddleCMarker(on) {
-    const key = this.keysByMidi.get(BASE_MIDI);
-    if (!key) return;
-    key.querySelector(".mid-c-dot")?.remove();
-    if (!on) return;
-    const dot = document.createElement("span");
-    dot.className = "mid-c-dot";
-    key.appendChild(dot);
+    this.middleCOn = on;
+    this.#renderKidDots();
   }
 
   /** Remove window-level listeners when the view is torn down. */

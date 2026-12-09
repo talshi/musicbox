@@ -42,10 +42,10 @@ python3 -m http.server 8000
 
 Optional piano display helpers for young learners, all off by default:
 
-- **Colored keyboard:** white keys tinted by pitch class using the
-  Boomwhackers/Chroma-Notes standard colors (C red, D orange, E yellow,
-  F green, G light blue, A purple, B pink) — the on-screen equivalent of
-  colored key stickers.
+- **Colored keyboard:** a small dot on each white key, colored by pitch class
+  using the Boomwhackers/Chroma-Notes standard colors (C red, D orange,
+  E yellow, F green, G light blue, A purple, B pink) — the on-screen
+  equivalent of colored key stickers.
 - **Five-finger position:** numbers 1-5 on the C-G home position; like the
   shortcut badges, the numbers follow the octave currently on screen.
 - **Middle C marker:** a blue dot on Middle C (C4) as a landmark anchor.
