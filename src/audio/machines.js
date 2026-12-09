@@ -1,12 +1,15 @@
 // Curated drum-machine instruments for smplr's DrumMachine.
 //
 // Why this exists: smplr maps every sample in a machine's dm.json to a MIDI
-// note starting at 36. The TR-808 lists 116 knob variations, so groups past
-// index 91 land above MIDI note 127 and silently play nothing — which is why
-// the TR-808's high and low toms were dead while every other pad worked.
-// We fetch the machine's dm.json ourselves, keep one sample per instrument
-// group, and hand smplr a curated instrument object. Every pad resolves
-// under the MIDI cap, and loading drops from ~116 files to ~16.
+// note starting at 36. The TR-808 lists 116 knob variations (paths like
+// "tom-hi/ht00"), so groups past index 91 land above MIDI note 127 and
+// silently play nothing — which is why the TR-808's high and low toms were
+// dead while every other pad worked. For those directory-style variations
+// we keep one sample per instrument group. Machines with flat dash names
+// (LM-2, Casio-RZ1, MFB-512) use each name for a distinct sound — conga-l,
+// conga-m and conga-h are three different pads — so their lists pass
+// through untouched. Net effect: every pad resolves under the MIDI cap,
+// and the TR-808 loads 16 files instead of 116.
 
 const DM_BASE = "https://smpldsnds.github.io/drum-machines";
 
@@ -31,13 +34,16 @@ async function loadInstrument(name) {
   const nameToSampleName = {};
   const sampleGroupVariations = {};
   for (const sample of json.samples) {
-    const separator = sample.includes("/") ? "/" : "-";
-    const base = sample.split(separator)[0];
-    if (groupNames.includes(base)) continue; // first variation per group only
+    nameToSampleName[sample] = sample;
+    if (!sample.includes("/")) {
+      samples.push(sample); // flat name = a distinct sound, keep it
+      continue;
+    }
+    const base = sample.split("/")[0];
+    if (groupNames.includes(base)) continue; // knob variation, keep first only
     groupNames.push(base);
     samples.push(sample);
     nameToSampleName[base] = sample;
-    nameToSampleName[sample] = sample;
     sampleGroupVariations[base] = [sample];
   }
   return {
