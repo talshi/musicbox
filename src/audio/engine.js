@@ -17,7 +17,7 @@
 //                           Add base+output for the full path to the speaker.
 
 import { SplendidGrandPiano, DrumMachine, Reverb, CacheStorage } from "../../vendor/smplr.mjs";
-import { fetchMachineInstrument } from "./machines.js";
+import { fetchMachineInstrument, localPackInstrument } from "./machines.js";
 
 let context = null;
 let masterGain = null;
@@ -98,13 +98,17 @@ export function setReverbMix(piano, mix01) {
 
 /**
  * Create a drum machine (via smplr's DrumMachine) for the pad grid.
- * `machine` is one of smplr's built-ins ("TR-808", "LM-2", "Casio-RZ1",
- * "MFB-512"). One-shot samples stream from the same CDN and share the
- * CacheStorage cache; drums.start({ note: "<sample name>" }) plays a pad.
+ * `pack` is one of the PACKS entries: a `machine` pack streams one of
+ * smplr's built-ins ("TR-808", "Casio-RZ1") from the smpldsnds CDN, a
+ * `local` pack loads vendored acoustic one-shots from samples/<pack>/.
+ * Both share the CacheStorage cache; drums.start({ note: "<sample name>" })
+ * plays a pad.
  */
-export async function createDrums({ machine, onLoadProgress } = {}) {
+export async function createDrums({ pack, onLoadProgress } = {}) {
   const ctx = getContext();
-  const instrument = await fetchMachineInstrument(machine);
+  const instrument = pack.local
+    ? localPackInstrument(pack)
+    : await fetchMachineInstrument(pack.machine);
   return DrumMachine(ctx, {
     instrument,
     destination: masterGain,
