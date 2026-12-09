@@ -655,9 +655,9 @@ body {
   align-items: flex-end;
   justify-content: center;
   padding: 10px 6px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--pad-color, var(--border)) 42%, var(--border));
   border-radius: var(--radius);
-  background: var(--bg-raised);
+  background: color-mix(in srgb, var(--pad-color, var(--bg-raised)) 15%, var(--bg-raised));
   color: var(--text);
   font: inherit;
   cursor: pointer;
@@ -669,10 +669,21 @@ body {
 
 .pad:active,
 .pad.hit {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--pad-color, var(--accent)) 42%, var(--bg-raised));
+  border-color: var(--pad-color, var(--accent));
   transform: translateY(2px);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Colors off: back to the neutral dark pad. */
+.pad-grid.no-colors .pad {
+  border-color: var(--border);
+  background: var(--bg-raised);
+}
+.pad-grid.no-colors .pad:active,
+.pad-grid.no-colors .pad.hit {
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .pad-name {

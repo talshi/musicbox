@@ -18,6 +18,7 @@ const SETTINGS_KEY = "musicbox:pads-settings";
 const DEFAULT_SETTINGS = {
   volume: 0.8,
   shortcuts: true, // letter badges on the pads
+  colors: true, // per-instrument pad colors
   pack: DEFAULT_PACK_ID,
 };
 
@@ -77,6 +78,10 @@ export class PadsView {
             <label class="switch"><input type="checkbox" id="shortcuts-toggle" /><span class="track"></span></label>
           </div>
           <div class="setting-row">
+            <div><div class="setting-name" data-s="settingPadColors"></div><div class="setting-hint" data-s="settingPadColorsHint"></div></div>
+            <label class="switch"><input type="checkbox" id="colors-toggle" /><span class="track"></span></label>
+          </div>
+          <div class="setting-row">
             <div class="setting-name" data-s="settingLanguage"></div>
             <select id="lang-select">
               <option value="he">עברית</option>
@@ -110,6 +115,7 @@ export class PadsView {
     });
     this.grid.render(SLOTS);
     this.grid.setBadges(this.settings.shortcuts);
+    this.grid.setColors(this.settings.colors);
 
     this.#bindToolbar(view);
     this.#bindSettings(view);
@@ -170,6 +176,14 @@ export class PadsView {
     shortcutsToggle.addEventListener("change", () => {
       this.settings.shortcuts = shortcutsToggle.checked;
       this.grid.setBadges(this.settings.shortcuts);
+      this.#saveSettings();
+    });
+
+    const colorsToggle = view.querySelector("#colors-toggle");
+    colorsToggle.checked = this.settings.colors;
+    colorsToggle.addEventListener("change", () => {
+      this.settings.colors = colorsToggle.checked;
+      this.grid.setColors(this.settings.colors);
       this.#saveSettings();
     });
 

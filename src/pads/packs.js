@@ -11,23 +11,26 @@
 //   row 3:      cymbal, rim/stick, cowbell, clave/tambourine
 //   top row:    low/mid/high conga, shaker/maraca
 
+// Each slot owns a color: families keep their hues across every pack so
+// muscle memory carries over, and kit themes can override per pack later.
+// Muted tones tuned for the dark theme.
 export const SLOTS = [
-  { id: "kick", he: "בס", en: "Kick" },
-  { id: "snare", he: "סנר", en: "Snare" },
-  { id: "clap", he: "מחיאת כף", en: "Clap" },
-  { id: "hh-closed", he: "האט סגור", en: "Hi-hat" },
-  { id: "hh-open", he: "האט פתוח", en: "Open hat" },
-  { id: "tom-low", he: "טום נמוך", en: "Low tom" },
-  { id: "tom-mid", he: "טום אמצע", en: "Mid tom" },
-  { id: "tom-hi", he: "טום גבוה", en: "High tom" },
-  { id: "cymbal", he: "מצילה", en: "Cymbal" },
-  { id: "rim", he: "רים", en: "Rim" },
-  { id: "cowbell", he: "קאובל", en: "Cowbell" },
-  { id: "clave", he: "קלאווה", en: "Clave" },
-  { id: "conga-low", he: "קונגה נמוכה", en: "Low conga" },
-  { id: "conga-mid", he: "קונגה", en: "Conga" },
-  { id: "conga-hi", he: "קונגה גבוהה", en: "High conga" },
-  { id: "shaker", he: "מרקס", en: "Maraca" },
+  { id: "kick", he: "בס", en: "Kick", color: "#e5534b" },
+  { id: "snare", he: "סנר", en: "Snare", color: "#4f8cff" },
+  { id: "clap", he: "מחיאת כף", en: "Clap", color: "#3fb6a8" },
+  { id: "hh-closed", he: "האט סגור", en: "Hi-hat", color: "#9fb4c7" },
+  { id: "hh-open", he: "האט פתוח", en: "Open hat", color: "#c3d5e8" },
+  { id: "tom-low", he: "טום נמוך", en: "Low tom", color: "#2f8f46" },
+  { id: "tom-mid", he: "טום אמצע", en: "Mid tom", color: "#46ad5e" },
+  { id: "tom-hi", he: "טום גבוה", en: "High tom", color: "#63cc7b" },
+  { id: "cymbal", he: "מצילה", en: "Cymbal", color: "#f0b429" },
+  { id: "rim", he: "רים", en: "Rim", color: "#b07d4f" },
+  { id: "cowbell", he: "קאובל", en: "Cowbell", color: "#9e7bff" },
+  { id: "clave", he: "קלאווה", en: "Clave", color: "#e579b9" },
+  { id: "conga-low", he: "קונגה נמוכה", en: "Low conga", color: "#d4692a" },
+  { id: "conga-mid", he: "קונגה", en: "Conga", color: "#e07b3a" },
+  { id: "conga-hi", he: "קונגה גבוהה", en: "High conga", color: "#ec8d4a" },
+  { id: "shaker", he: "מרקס", en: "Maraca", color: "#e8c547" },
 ];
 
 // Pack names follow the classic drum-app style Tal asked for
