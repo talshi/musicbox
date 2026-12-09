@@ -15,12 +15,23 @@ const NOTE_NAMES_HEBREW = ["דו", "דו♯", "רה", "רה♯", "מי", "פה",
 const MIN_WHITE_W = 14; // all 88 keys nearly fit a phone screen
 const MAX_WHITE_W = 120;
 
-// Computer keyboard → semitone offset from C4 (two rows, like common DAWs).
+// Computer keyboard → semitone offset from the anchor C, keyed by physical
+// key code (event.code) so the mapping works with any input language —
+// including a Hebrew keyboard layout, where event.key would be a Hebrew letter.
+// White keys: A S D F G H J K (then O L P ; ' for the next few),
+// black keys: W E   T Y U   O P — the row above, like on a real piano.
 const KEY_MAP = {
-  a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11,
-  k: 12, o: 13, l: 14, p: 15, ";": 16, "'": 17,
+  KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7,
+  KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14,
+  KeyP: 15, Semicolon: 16, Quote: 17,
 };
-const BASE_MIDI = 60; // C4
+// What each mapped key shows on its badge.
+const KEY_BADGES = {
+  KeyA: "A", KeyW: "W", KeyS: "S", KeyE: "E", KeyD: "D", KeyF: "F", KeyT: "T",
+  KeyG: "G", KeyY: "Y", KeyH: "H", KeyU: "U", KeyJ: "J", KeyK: "K", KeyO: "O",
+  KeyL: "L", KeyP: "P", Semicolon: ";", Quote: "'",
+};
+const BASE_MIDI = 60; // C4 — the anchor: A plays middle C, K the C above it.
 
 const isBlack = (midi) => BLACK_OFFSETS.has(midi % 12);
 const midiToLatin = (midi) => NOTE_NAMES_LATIN[midi % 12] + (Math.floor(midi / 12) - 1);
@@ -43,6 +54,8 @@ export class PianoKeyboard {
     this.activePointers = new Map(); // pointerId → midi
     this.activeMidis = new Map(); // midi → count of sources holding it
     this.keysByMidi = new Map(); // midi → element
+    this.shortcutHints = true; // show A-K / W-U badges on the mapped keys
+    this.anchorMidi = BASE_MIDI; // lowest C visible on screen; shortcuts follow it
 
     this.#build();
     this.#bindPointerEvents();
@@ -131,6 +144,50 @@ export class PianoKeyboard {
     }
   }
 
+  /** Show/hide the computer-keyboard letter badges on the mapped keys. */
+  setShortcutHints(on) {
+    this.shortcutHints = on;
+    this.#renderShortcutHints();
+  }
+
+  /** Draw badges for the current anchor octave; follows the visible octave. */
+  #renderShortcutHints() {
+    for (const el of this.keyboardEl.querySelectorAll(".shortcut")) el.remove();
+    if (!this.shortcutHints) return;
+    for (const [code, offset] of Object.entries(KEY_MAP)) {
+      const midi = this.anchorMidi + offset;
+      const key = this.keysByMidi.get(midi);
+      if (!key) continue;
+      const badge = document.createElement("span");
+      badge.className = "shortcut";
+      badge.textContent = KEY_BADGES[code];
+      key.appendChild(badge);
+    }
+  }
+
+  /**
+   * The shortcuts anchor is the octave on screen right now: A plays the
+   * lowest (leftmost) C visible in the viewport. Scroll or zoom anywhere and
+   * the badges — and what A-K play — follow.
+   */
+  #updateAnchor() {
+    const viewLeft = this.scrollEl.scrollLeft;
+    let anchor = null;
+    for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) {
+      if (midi % 12 !== 0) continue; // C notes only
+      const key = this.keysByMidi.get(midi);
+      if (key.offsetLeft + key.offsetWidth > viewLeft + 1) {
+        anchor = midi;
+        break;
+      }
+    }
+    if (anchor == null) anchor = 108; // scrolled past the end: stay on C8
+    if (anchor !== this.anchorMidi) {
+      this.anchorMidi = anchor;
+      this.#renderShortcutHints();
+    }
+  }
+
   // ---------- zoom & scroll ----------
 
   setWhiteWidth(width, { centerMidi, anchorX } = {}) {
@@ -153,6 +210,7 @@ export class PianoKeyboard {
 
     scroller.scrollLeft = anchorRatio * 52 * clamped - (anchorX != null ? anchorX : scroller.clientWidth / 2);
     this.#syncMinimap();
+    this.#updateAnchor();
   }
 
   #midiToX(midi) {
@@ -165,6 +223,7 @@ export class PianoKeyboard {
     const target = this.#midiToX(midi) - this.scrollEl.clientWidth / 2;
     this.scrollEl.scrollLeft = Math.max(0, target);
     this.#syncMinimap();
+    this.#updateAnchor();
   }
 
   #syncMinimap() {
@@ -257,7 +316,10 @@ export class PianoKeyboard {
       { passive: false }
     );
 
-    this.scrollEl.addEventListener("scroll", () => this.#syncMinimap(), { passive: true });
+    this.scrollEl.addEventListener("scroll", () => {
+      this.#syncMinimap();
+      this.#updateAnchor();
+    }, { passive: true });
     new ResizeObserver(() => this.#syncMinimap()).observe(this.scrollEl);
   }
 
@@ -313,29 +375,31 @@ export class PianoKeyboard {
   // ---------- computer keyboard ----------
 
   #bindComputerKeyboard() {
-    this.heldKeys = new Map(); // keyboard event key → midi
-    this.octaveShift = 0;
+    this.heldKeys = new Map(); // physical key code → midi
+    this.#updateAnchor();
 
     window.addEventListener("keydown", (event) => {
       if (event.repeat || event.target.matches("input, select, textarea")) return;
-      const k = event.key.toLowerCase();
-      if (k === "z" || k === "x") {
-        this.octaveShift += k === "x" ? 12 : -12;
-        this.octaveShift = Math.max(-36, Math.min(36, this.octaveShift));
+      const code = event.code;
+      if (code === "KeyZ" || code === "KeyX") {
+        // Octave navigation: scroll the view one octave; the anchor follows.
+        const octavePx = 7 * this.whiteWidth;
+        this.scrollEl.scrollLeft += code === "KeyX" ? octavePx : -octavePx;
+        this.#updateAnchor();
         return;
       }
-      const offset = KEY_MAP[k];
+      const offset = KEY_MAP[code];
       if (offset == null) return;
-      const midi = BASE_MIDI + this.octaveShift + offset;
-      if (midi < MIDI_MIN || midi > MIDI_MAX || this.heldKeys.has(k)) return;
-      this.heldKeys.set(k, midi);
+      const midi = this.anchorMidi + offset;
+      if (midi < MIDI_MIN || midi > MIDI_MAX || this.heldKeys.has(code)) return;
+      this.heldKeys.set(code, midi);
       this.#noteOn(midi, 96);
     });
 
     window.addEventListener("keyup", (event) => {
-      const midi = this.heldKeys.get(event.key.toLowerCase());
+      const midi = this.heldKeys.get(event.code);
       if (midi == null) return;
-      this.heldKeys.delete(event.key.toLowerCase());
+      this.heldKeys.delete(event.code);
       this.#noteOff(midi);
     });
   }

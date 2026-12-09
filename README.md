@@ -11,8 +11,7 @@ touch-first, free to host, no build step.
   [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano)
   samples through the [smplr](https://github.com/danigb/smplr/) library.
   Multi-touch, glissando, sustain pedal, velocity by touch position,
-  concert-hall reverb, pinch-to-zoom + drag minimap, computer-keyboard input.
-- **Drums:** planned next (smplr DrumMachine).
+  concert-hall reverb, pinch-to-zoom + drag minimap, computer-keyboard input.- **Drums:** planned next (smplr DrumMachine).
 - **Later:** metronome / tuner / rhythm coach, personal chord book.
 
 ## Running locally
@@ -28,6 +27,23 @@ python3 -m http.server 8000
 > Sample caching (CacheStorage) only activates on `https` or `localhost`.
 > Opening `index.html` directly as a `file://` URL will not work — browsers
 > block ES modules there. Use the server command above.
+
+## Computer keyboard shortcuts
+
+The piano is playable from a physical keyboard. The mapping follows physical
+key positions (`event.code`), so it works with any input language, including a
+Hebrew keyboard layout.
+
+**The shortcuts follow the octave on screen:** `A` always plays the lowest
+(leftmost) C visible right now, `K` the C above it. Scroll or zoom to another
+octave and the badges — and what each letter plays — move with the view.
+
+- White keys: `A S D F G H J K` = C D E F G A B C
+- Black keys: `W E T Y U` (the row above the corresponding white keys)
+- `Z` / `X`: scroll one octave down/up (the anchor follows the view)
+- `Space`: hold for the sustain pedal
+
+Toggle the on-key letter badges in Settings.
 
 ## Deploying
 

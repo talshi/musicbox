@@ -20,6 +20,7 @@ const DEFAULT_SETTINGS = {
   reverb: 0.25, // send mix, 0 = off
   velocityByTouch: true,
   labels: "off", // "off" | "latin" | "hebrew"
+  shortcuts: true, // A-K / W-U letter badges on the mapped keys
 };
 
 export class PianoView {
@@ -80,6 +81,10 @@ export class PianoView {
           <div class="setting-row">
             <div><div class="setting-name" data-s="settingVelocity"></div><div class="setting-hint" data-s="settingVelocityHint"></div></div>
             <label class="switch"><input type="checkbox" id="velocity-toggle" /><span class="track"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-name" data-s="settingShortcuts"></div><div class="setting-hint" data-s="settingShortcutsHint"></div></div>
+            <label class="switch"><input type="checkbox" id="shortcuts-toggle" /><span class="track"></span></label>
           </div>
           <div class="setting-row">
             <div class="setting-name" data-s="settingLabels"></div>
@@ -211,6 +216,15 @@ export class PianoView {
       this.keyboard.setLabelMode(this.settings.labels);
       this.#saveSettings();
     });
+
+    const shortcutsToggle = view.querySelector("#shortcuts-toggle");
+    shortcutsToggle.checked = this.settings.shortcuts;
+    shortcutsToggle.addEventListener("change", () => {
+      this.settings.shortcuts = shortcutsToggle.checked;
+      this.keyboard.setShortcutHints(this.settings.shortcuts);
+      this.#saveSettings();
+    });
+    this.keyboard.setShortcutHints(this.settings.shortcuts);
 
     const langSelect = view.querySelector("#lang-select");
     langSelect.addEventListener("change", () => {
