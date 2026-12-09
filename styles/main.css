@@ -287,14 +287,14 @@ body {
   border: 1px solid #b9b4a8;
   border-top: none;
   border-radius: 0 0 5px 5px;
-  background: var(--white-key);
+  background: var(--kid-color, var(--white-key));
   color: #6b675c;
   cursor: pointer;
   transition: background 0.05s;
 }
 
 .key.white.active {
-  background: var(--white-key-active);
+  background: var(--kid-color-active, var(--white-key-active));
 }
 
 .key.black {
@@ -352,6 +352,40 @@ body {
 /* When note labels are on too, lift the shortcut badge above them */
 .key .label:not([hidden]) ~ .shortcut {
   bottom: 40px;
+}
+
+/* Kids mode: finger-number badge (1-5 on the home position) */
+.key .finger {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max(18px, calc(var(--white-w) * 0.42));
+  height: max(18px, calc(var(--white-w) * 0.42));
+  border-radius: 50%;
+  background: rgba(20, 22, 28, 0.82);
+  color: #fff;
+  font-size: max(11px, calc(var(--white-w) * 0.3));
+  font-weight: 700;
+  line-height: max(18px, calc(var(--white-w) * 0.42));
+  text-align: center;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Kids mode: Middle C dot */
+.key .mid-c-dot {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max(8px, calc(var(--white-w) * 0.18));
+  height: max(8px, calc(var(--white-w) * 0.18));
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  z-index: 3;
 }
 
 /* ---------- Loading overlay ---------- */

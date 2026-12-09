@@ -38,6 +38,18 @@ python3 -m http.server 8000
 > Opening `index.html` directly as a `file://` URL will not work — browsers
 > block ES modules there. Use the server command above.
 
+## Kids display aids (Settings)
+
+Optional piano display helpers for young learners, all off by default:
+
+- **Colored keyboard:** white keys tinted by pitch class using the
+  Boomwhackers/Chroma-Notes standard colors (C red, D orange, E yellow,
+  F green, G light blue, A purple, B pink) — the on-screen equivalent of
+  colored key stickers.
+- **Five-finger position:** numbers 1-5 on the C-G home position; like the
+  shortcut badges, the numbers follow the octave currently on screen.
+- **Middle C marker:** a blue dot on Middle C (C4) as a landmark anchor.
+
 ## Computer keyboard shortcuts
 
 The piano and the pads are both playable from a physical keyboard. The mapping follows physical
