@@ -301,6 +301,9 @@ export function pageHeader(items) {
     .map((i) => strip(i.str).trim())
     .filter(Boolean);
   const t = top.join(" ").replace(/\s+/g, " ").trim();
+  // table-of-contents pages have the same "title - artist" shape but carry
+  // dot leaders and a page number — never let them into the catalog
+  if (/\.{4,}/.test(t)) return null;
   return t.includes(" - ") ? t : null;
 }
 
