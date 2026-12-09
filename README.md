@@ -16,7 +16,9 @@ touch-first, free to host, no build step.
   the grid itself is instrument-agnostic, so any sound pack can load into it.
   Ships with drum-machine packs in the classic naming style (Electronic =
   TR-808 default, Studio = LM-2, Dance = Casio-RZ1, Rock = MFB-512) via
-  smplr's DrumMachine, with computer-keyboard play and badges.
+  smplr's DrumMachine, with computer-keyboard play and badges. Pads carry
+  per-instrument colors (Settings toggle) defined on the semantic slots, so
+  families keep their hues across packs; kit themes can override them.
 - **Later:** a visual drum-kit UI (Real Drum style) layered on the same packs,
   kit themes, chord mode, recording + looper, synth, MIDI input,
   metronome / tuner / rhythm coach, two-player mode, learning missions with

@@ -32,6 +32,7 @@ export class PadGrid {
     this.slots = [];
     this.pads = []; // element per slot index
     this.badgesOn = true;
+    this.colorsOn = true;
     this.gridEl = document.createElement("div");
     // LTR inside the RTL page so pad order and keyboard rows match exactly.
     this.gridEl.className = "pad-grid";
@@ -53,6 +54,7 @@ export class PadGrid {
         const pad = document.createElement("button");
         pad.className = "pad";
         pad.dataset.slot = slotIndex;
+        pad.style.setProperty("--pad-color", slot.color);
         pad.innerHTML = `
           <span class="pad-badge">${BADGE_LETTERS[ROW_CODES[3 - row][col]]}</span>
           <span class="pad-name">${lang === "he" ? slot.he : slot.en}</span>
@@ -66,6 +68,11 @@ export class PadGrid {
         this.pads[slotIndex] = pad;
       }
     }
+  }
+
+  setColors(on) {
+    this.colorsOn = on;
+    this.gridEl.classList.toggle("no-colors", !on);
   }
 
   setBadges(on) {
