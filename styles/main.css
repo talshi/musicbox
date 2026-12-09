@@ -1030,6 +1030,10 @@ body {
 /* songs view */
 .songs-view {
   padding: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .song-grid {
@@ -1460,4 +1464,18 @@ body {
 /* the hidden attribute must win over the flex/block display of import UI parts */
 .import-overlay [hidden] {
   display: none !important;
+}
+
+.bulk-notice {
+  padding: 10px 14px;
+  margin: 8px 4px;
+  background: var(--bg-raised);
+  border: 1px solid var(--accent, #4a7dff);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+#pdf-import-all {
+  width: 100%;
+  margin-bottom: 8px;
 }

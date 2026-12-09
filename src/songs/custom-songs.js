@@ -23,3 +23,12 @@ export function saveCustomSong(song) {
 export function deleteCustomSong(id) {
   localStorage.setItem(KEY, JSON.stringify(loadCustomSongs().filter((s) => s.id !== id)));
 }
+
+/** Merge a batch of imported songs ahead of the existing ones (one write). */
+export function saveCustomSongsBulk(songs) {
+  const existing = loadCustomSongs();
+  const have = new Set(existing.map((s) => `${s.title}||${s.artist}`));
+  const fresh = songs.filter((s) => !have.has(`${s.title}||${s.artist}`));
+  localStorage.setItem(KEY, JSON.stringify([...fresh.map((s) => ({ ...s, custom: true })), ...existing]));
+  return fresh.length;
+}

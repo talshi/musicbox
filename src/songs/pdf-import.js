@@ -8,13 +8,14 @@
 import * as pdfjs from "/musicbox/vendor/pdfjs/pdf.min.mjs";
 import { t } from "../i18n.js";
 import { APP_VERSION } from "../version.js";
-import { pageHeader, parsePdfPage } from "./chord-import.js";
+import { pageHeader, parsePdfPage, serializeLine } from "./chord-import.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = `/musicbox/vendor/pdfjs/pdf.worker.min.mjs?v=${APP_VERSION}`;
 
 export class PdfImportDialog {
-  constructor(onImport) {
-    this.onImport = onImport; // (result) => void
+  constructor(onImport, onBulkImport) {
+    this.onImport = onImport; // (result) => void — one song into the editor
+    this.onBulkImport = onBulkImport; // (songs, skipped) => void — whole book into the library
     this.catalog = []; // {page, pages, title, artist, display}
   }
 
@@ -37,6 +38,7 @@ export class PdfImportDialog {
           <span class="pdf-progress-text" id="pdf-progress-text"></span>
         </div>
         <div class="pdf-picker" id="pdf-picker" hidden>
+          <button class="primary-btn" id="pdf-import-all"></button>
           <input type="search" id="pdf-search" placeholder="${t("pdfSearchPlaceholder")}" />
           <div class="pdf-catalog" id="pdf-catalog"></div>
         </div>
@@ -85,6 +87,8 @@ export class PdfImportDialog {
       q("#pdf-progress").hidden = true;
       if (!this.catalog.length) throw new Error("no songs found");
       q("#pdf-picker").hidden = false;
+      q("#pdf-import-all").textContent = t("pdfImportAll", this.catalog.length);
+      q("#pdf-import-all").addEventListener("click", () => this.#importAll());
       this.#renderCatalog("");
       q("#pdf-search").focus();
     } catch (err) {
@@ -152,6 +156,49 @@ export class PdfImportDialog {
       frag.appendChild(row);
     }
     box.appendChild(frag);
+  }
+
+  async #importAll() {
+    const q = (s) => this.overlay?.querySelector(s);
+    q("#pdf-picker").hidden = true;
+    q("#pdf-progress").hidden = false;
+    const bar = q("#pdf-progress-bar");
+    const text = q("#pdf-progress-text");
+    const out = [];
+    let skipped = 0;
+    const n = this.catalog.length;
+    for (let i = 0; i < n; i++) {
+      if (!this.overlay) return; // closed mid-import
+      const entry = this.catalog[i];
+      try {
+        const lines = [];
+        for (const p of entry.pages) {
+          const page = await this.doc.getPage(p);
+          const tc = await page.getTextContent();
+          lines.push(...parsePdfPage(tc.items).lines);
+        }
+        const kept = lines.filter((l) => l.lyric.trim() !== "" || l.chords.length > 0);
+        if (kept.length) {
+          out.push({
+            id: `custom-pdf-${entry.page}`,
+            lang: "he",
+            title: entry.title,
+            artist: entry.artist,
+            sections: [{ lines: kept.map(serializeLine) }],
+          });
+        } else skipped++;
+      } catch {
+        skipped++;
+      }
+      if (i % 10 === 0 || i === n - 1) {
+        const pct = Math.round(((i + 1) / n) * 100);
+        if (bar) bar.style.width = `${pct}%`;
+        if (text) text.textContent = t("pdfImporting", pct);
+        await new Promise((r) => setTimeout(r)); // let the bar paint
+      }
+    }
+    this.close();
+    this.onBulkImport(out, skipped);
   }
 
   async #pick(entry, row) {

@@ -13,9 +13,9 @@ import { t } from "../i18n.js";
 import { ICONS } from "../ui/icons.js";
 import { SONGS } from "./songs-data.js";
 import { POPULAR_TITLES } from "./popular-titles.js";
-import { loadCustomSongs, saveCustomSong, deleteCustomSong } from "./custom-songs.js";
+import { loadCustomSongs, saveCustomSong, saveCustomSongsBulk, deleteCustomSong } from "./custom-songs.js";
 import { parseLine, transposeLine } from "./chords.js";
-import { parsePasteText } from "./chord-import.js";
+import { parsePasteText, serializeLine } from "./chord-import.js";
 import { PdfImportDialog } from "./pdf-import.js";
 
 const STATE_KEY = "musicbox:songs-state";
@@ -23,14 +23,7 @@ const FONT_SIZES = [13, 14, 15, 16, 18, 20, 22, 25];
 
 const measurer = document.createElement("canvas").getContext("2d");
 
-/** Serialize {lyric, chords} back to "[Am]word [G]word" marker form. */
-function serializeLine({ lyric, chords }) {
-  let out = lyric;
-  for (const { pos, chord } of [...chords].sort((a, b) => b.pos - a.pos)) {
-    out = out.slice(0, pos) + `[${chord}]` + out.slice(pos);
-  }
-  return out;
-}
+
 
 export class SongsView {
   constructor(container) {
@@ -139,7 +132,7 @@ export class SongsView {
     });
     view.querySelector("#ed-save").addEventListener("click", () => this.#saveEditor());
     view.querySelector("#import-pdf-btn").addEventListener("click", () =>
-      new PdfImportDialog((r) => this.#showImported(r)).open()
+      new PdfImportDialog((r) => this.#showImported(r), (songs, skipped) => this.#bulkImported(songs, skipped)).open()
     );
     view.querySelector("#smart-paste-btn").addEventListener("click", () => this.#openPasteDialog());
     view.querySelector("#export-btn").addEventListener("click", () => this.#exportSongs());
@@ -197,6 +190,13 @@ export class SongsView {
 
   #renderList() {
     this.listEl.innerHTML = "";
+    if (this.bulkNotice) {
+      const note = document.createElement("div");
+      note.className = "bulk-notice";
+      note.textContent = this.bulkNotice;
+      this.listEl.appendChild(note);
+      this.bulkNotice = null;
+    }
     const custom = loadCustomSongs();
 
     if (custom.length > 0) {
@@ -356,6 +356,18 @@ export class SongsView {
   }
 
   // ---------- import (PDF / smart paste) ----------
+
+  #bulkImported(songs, skipped) {
+    let added = 0;
+    try {
+      added = saveCustomSongsBulk(songs);
+      this.bulkNotice = t("pdfBulkDone", added, skipped);
+    } catch {
+      this.bulkNotice = t("pdfBulkQuota");
+    }
+    this.#setScreen("list");
+    this.#renderList();
+  }
 
   #showImported(result) {
     this.editor = {

@@ -501,3 +501,12 @@ export function parsePasteText(text) {
     degenerate,
   };
 }
+
+/** Serialize {lyric, chords} back to "[Am]word [G]word" marker form. */
+export function serializeLine({ lyric, chords }) {
+  let out = lyric;
+  for (const { pos, chord } of [...chords].sort((a, b) => b.pos - a.pos)) {
+    out = out.slice(0, pos) + `[${chord}]` + out.slice(pos);
+  }
+  return out;
+}
