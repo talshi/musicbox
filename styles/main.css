@@ -256,6 +256,7 @@ body {
 .keyboard-scroll {
   flex: 1;
   min-height: 0;
+  direction: ltr; /* scroll coordinates stay LTR even in the RTL page */
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none; /* the minimap is the scrollbar */

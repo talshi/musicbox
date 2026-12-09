@@ -36,6 +36,9 @@ The site is fully static: serve the repo root as-is.
 - **GitHub Pages:** repo Settings → Pages → deploy from branch `main`, `/ (root)`.
   Every merge to `main` goes live automatically, no build needed.
   (Requires the repo to be public, or a GitHub plan that allows Pages on private repos.)
+  Pages caches assets for 10 minutes (`max-age=600`): when editing `styles/main.css`
+  or `src/main.js`, bump the `?v=N` query on their tags in `index.html` so returning
+  visitors pick up the change right away.
 - **Cloudflare Pages** works too (free with private repos): framework preset "None",
   build command empty, output directory `/`.
 
