@@ -378,7 +378,7 @@ export class PianoKeyboard {
     this.heldKeys = new Map(); // physical key code → midi
     this.#updateAnchor();
 
-    window.addEventListener("keydown", (event) => {
+    this._onKeyDown = (event) => {
       if (event.repeat || event.target.matches("input, select, textarea")) return;
       const code = event.code;
       if (code === "KeyZ" || code === "KeyX") {
@@ -394,13 +394,20 @@ export class PianoKeyboard {
       if (midi < MIDI_MIN || midi > MIDI_MAX || this.heldKeys.has(code)) return;
       this.heldKeys.set(code, midi);
       this.#noteOn(midi, 96);
-    });
-
-    window.addEventListener("keyup", (event) => {
+    };
+    this._onKeyUp = (event) => {
       const midi = this.heldKeys.get(event.code);
       if (midi == null) return;
       this.heldKeys.delete(event.code);
       this.#noteOff(midi);
-    });
+    };
+    window.addEventListener("keydown", this._onKeyDown);
+    window.addEventListener("keyup", this._onKeyUp);
+  }
+
+  /** Remove window-level listeners when the view is torn down. */
+  destroy() {
+    window.removeEventListener("keydown", this._onKeyDown);
+    window.removeEventListener("keyup", this._onKeyUp);
   }
 }

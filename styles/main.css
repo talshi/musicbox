@@ -618,3 +618,93 @@ body {
     min-height: 0;
   }
 }
+
+/* ---------- pads view ---------- */
+
+.pads-view {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.pad-grid-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  min-height: 0;
+}
+
+.pad-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: 10px;
+  width: min(100%, 92vh - 120px);
+  max-width: 720px;
+  height: 100%;
+  max-height: 720px;
+  margin: auto;
+}
+
+.pad {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 10px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  transition: transform 60ms ease, background 60ms ease;
+}
+
+.pad:active,
+.pad.hit {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.pad-name {
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+}
+
+.pad-badge {
+  position: absolute;
+  top: 6px;
+  inset-inline-start: 6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+
+@media (max-width: 700px) {
+  .pad-grid {
+    gap: 7px;
+    width: 100%;
+  }
+  .pad-name {
+    font-size: 12px;
+  }
+}

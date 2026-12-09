@@ -16,7 +16,7 @@
 //                           the note into the audio engine (onStart callback).
 //                           Add base+output for the full path to the speaker.
 
-import { SplendidGrandPiano, Reverb, CacheStorage } from "../../vendor/smplr.mjs";
+import { SplendidGrandPiano, DrumMachine, Reverb, CacheStorage } from "../../vendor/smplr.mjs";
 
 let context = null;
 let masterGain = null;
@@ -93,4 +93,21 @@ export function createPiano({ onLoadProgress } = {}) {
 
 export function setReverbMix(piano, mix01) {
   piano.output.setEffectMix("reverb", mix01);
+}
+
+/**
+ * Create a drum machine (via smplr's DrumMachine) for the pad grid.
+ * `machine` is one of smplr's built-ins ("TR-808", "LM-2", "Casio-RZ1",
+ * "MFB-512"). One-shot samples stream from the same CDN and share the
+ * CacheStorage cache; drums.start({ note: "<sample name>" }) plays a pad.
+ */
+export function createDrums({ machine, onLoadProgress } = {}) {
+  const ctx = getContext();
+  return DrumMachine(ctx, {
+    instrument: machine,
+    destination: masterGain,
+    storage: CacheStorage(),
+    onStart: onNoteStart,
+    onLoadProgress,
+  });
 }
