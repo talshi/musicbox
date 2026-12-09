@@ -268,10 +268,17 @@ export class SongsView {
     this.listEl.appendChild(pop);
   }
 
+  // a song's language comes from its lyrics, not a stored flag (early bulk
+  // imports stored "he" for every song)
+  #langOf(song) {
+    const sample = (song.sections?.[0]?.lines ?? []).slice(0, 3).join(" ");
+    return /[\u0590-\u05FF]/.test(sample) ? "he" : "en";
+  }
+
   #filteredLib() {
     const q = this.libQuery.trim().toLowerCase();
     let rows = loadCustomSongs();
-    if (this.libFilter !== "all") rows = rows.filter((s) => (s.lang ?? "he") === this.libFilter);
+    if (this.libFilter !== "all") rows = rows.filter((s) => this.#langOf(s) === this.libFilter);
     if (q) rows = rows.filter((s) => `${s.title} ${s.artist ?? ""}`.toLowerCase().includes(q));
     if (this.libSort === "title") rows = [...rows].sort((a, b) => a.title.localeCompare(b.title, "he"));
     else if (this.libSort === "artist")
@@ -296,7 +303,7 @@ export class SongsView {
     for (const song of slice) {
       const row = document.createElement("div");
       row.className = "song-row";
-      row.dir = song.lang === "he" ? "rtl" : "ltr";
+      row.dir = this.#langOf(song) === "he" ? "rtl" : "ltr";
       row.innerHTML = `
         <span class="song-row-title">${escapeHtml(song.title)}</span>
         <span class="song-row-artist">${escapeHtml(song.artist ?? "")}</span>
