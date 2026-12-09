@@ -60,13 +60,12 @@ body {
   padding: 12px 8px;
   background: var(--bg-raised);
   border-inline-start: 1px solid var(--border);
-  order: 2; /* visually on the right in RTL flow */
+  /* first in DOM order → sits on the right in the RTL row */
 }
 
 .main {
   flex: 1;
   min-width: 0;
-  order: 1;
   display: flex;
   flex-direction: column;
 }
@@ -197,6 +196,10 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.volume-pop[hidden] {
+  display: none;
 }
 
 .volume-pop input[type="range"] {
