@@ -16,6 +16,7 @@ import {
   markTouch,
 } from "../audio/engine.js";
 import { SLOTS, PACKS, DEFAULT_PACK_ID, getPack } from "../pads/packs.js";
+import { RecordBar } from "../ui/record-bar.js";
 
 // Same key the pads view uses, so pack + volume follow the user across views.
 const SETTINGS_KEY = "musicbox:pads-settings";
@@ -145,6 +146,14 @@ export class DrumsView {
       this.#hit(piece);
     });
 
+    this.recordBar = new RecordBar(view.querySelector(".piano-toolbar"), {
+      onPlaySlot: (slotIndex) => {
+        const slot = SLOTS[slotIndex]?.id;
+        const piece = this.stage.querySelector(`[data-piece="${KIT_PIECES.findIndex((p) => p.slot === slot)}"]`);
+        if (piece) this.#hit(piece);
+      },
+    });
+
     this.#bindToolbar(view);
     this.#bindSettings(view);
     this.#bindKeyboard();
@@ -251,6 +260,7 @@ export class DrumsView {
     markTouch();
     const def = KIT_PIECES[Number(piece.dataset.piece)];
     const sampleIndex = SLOTS.findIndex((s) => s.id === def.slot);
+    this.recordBar.notifyHit(sampleIndex);
     const sample = this.pack.samples[sampleIndex];
     if (sample) this.drums.start({ note: sample, velocity: 100 });
     piece.classList.add("hit");
@@ -270,6 +280,7 @@ export class DrumsView {
   }
 
   destroy() {
+    this.recordBar?.destroy();
     document.removeEventListener("pointerdown", this._onDocPointerDown);
     window.removeEventListener("keydown", this._onKeyDown);
   }

@@ -11,6 +11,7 @@ import {
   markTouch,
 } from "../audio/engine.js";
 import { PadGrid } from "./pad-grid.js";
+import { RecordBar } from "../ui/record-bar.js";
 import { SLOTS, PACKS, DEFAULT_PACK_ID, getPack } from "./packs.js";
 
 const SETTINGS_KEY = "musicbox:pads-settings";
@@ -116,6 +117,10 @@ export class PadsView {
     this.grid.render(SLOTS);
     this.grid.setBadges(this.settings.shortcuts);
     this.grid.setColors(this.settings.colors);
+
+    this.recordBar = new RecordBar(view.querySelector(".piano-toolbar"), {
+      onPlaySlot: (slotIndex) => this.grid.hit(slotIndex),
+    });
 
     this.#bindToolbar(view);
     this.#bindSettings(view);
@@ -233,12 +238,14 @@ export class PadsView {
     if (!this.drums) return;
     unlockAudio();
     markTouch();
+    this.recordBar.notifyHit(slotIndex);
     const sample = this.pack.samples[slotIndex];
     if (sample) this.drums.start({ note: sample, velocity: 100 });
   }
 
   destroy() {
     this.grid?.destroy();
+    this.recordBar?.destroy();
     document.removeEventListener("pointerdown", this._onDocPointerDown);
   }
 }

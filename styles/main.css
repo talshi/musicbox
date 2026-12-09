@@ -932,3 +932,30 @@ body {
     padding: 4px 6px;
   }
 }
+
+/* record bar (pads + kit toolbars) */
+.record-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: 10px;
+}
+
+.record-bar .icon-btn.recording {
+  color: var(--danger);
+  animation: rec-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes rec-pulse {
+  50% { opacity: 0.45; }
+}
+
+.take-select {
+  background: var(--bg-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  padding: 4px 6px;
+  max-width: 140px;
+}
