@@ -1,0 +1,594 @@
+/* MusicBox — global styles
+   Dark, touch-first, RTL. The app never scrolls the page itself;
+   only the keyboard strip scrolls horizontally. */
+
+:root {
+  --bg: #14161c;
+  --bg-raised: #1d2029;
+  --bg-overlay: rgba(10, 11, 15, 0.72);
+  --border: #2c303c;
+  --text: #eceef3;
+  --text-dim: #9aa1b0;
+  --accent: #4f8cff;
+  --accent-soft: rgba(79, 140, 255, 0.16);
+  --danger: #e5534b;
+  --white-key: #f7f5f0;
+  --white-key-active: #bcd4ff;
+  --black-key: #23252d;
+  --black-key-active: #3d5a99;
+  --nav-width: 76px;
+  --nav-height: 60px;
+  --radius: 10px;
+  --font: "Segoe UI", "Helvetica Neue", Arial, "Noto Sans Hebrew", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.app {
+  display: flex;
+  height: 100dvh;
+}
+
+/* ---------- Side navigation (right in RTL, bottom bar on narrow screens) ---------- */
+
+.side-nav {
+  flex: 0 0 var(--nav-width);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 8px;
+  background: var(--bg-raised);
+  border-inline-start: 1px solid var(--border);
+  /* first in DOM order → sits on the right in the RTL row */
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nav-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 4px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.nav-tab svg {
+  width: 24px;
+  height: 24px;
+}
+
+.nav-tab.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.nav-tab:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.nav-tab .soon {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+/* ---------- Piano view ---------- */
+
+.piano-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+}
+
+.piano-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  min-height: 52px;
+}
+
+.piano-toolbar .spacer {
+  flex: 1;
+}
+
+/* Icon buttons with tooltip on hover (single dark bubble style) */
+.icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-btn.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  inset-inline-start: 50%;
+  transform: translateX(50%) translateY(2px);
+  background: #000;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  padding: 6px 9px;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s, transform 0.15s;
+  z-index: 40;
+}
+
+[data-tooltip]:hover::after {
+  opacity: 1;
+  transform: translateX(50%) translateY(0);
+}
+
+/* Volume popover */
+.volume-pop {
+  position: absolute;
+  top: 56px;
+  inset-inline-start: 12px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.volume-pop[hidden] {
+  display: none;
+}
+
+.volume-pop input[type="range"] {
+  width: 160px;
+  accent-color: var(--accent);
+}
+
+/* ---------- Minimap rail (scroll + zoom) ---------- */
+
+.minimap {
+  position: relative;
+  height: 26px;
+  margin: 0 12px 6px;
+  border-radius: 6px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+
+.minimap:active {
+  cursor: grabbing;
+}
+
+.minimap .keys-strip {
+  position: absolute;
+  inset: 3px 6px;
+  display: flex;
+  gap: 1px;
+}
+
+.minimap .mk {
+  flex: 1;
+  background: #565d6e;
+  border-radius: 1px;
+}
+
+.minimap .mk.black {
+  background: #22242c;
+}
+
+.minimap .viewport {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent);
+  border-radius: 5px;
+}
+
+/* ---------- Keyboard ---------- */
+
+.keyboard-scroll {
+  flex: 1;
+  min-height: 0;
+  direction: ltr; /* scroll coordinates stay LTR even in the RTL page */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none; /* the minimap is the scrollbar */
+}
+
+.keyboard-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.keyboard {
+  /* --white-w is set from JS (zoom). Direction is always LTR:
+     low notes on the left, like a real piano. */
+  --white-w: 44px;
+  --black-w: calc(var(--white-w) * 0.62);
+  direction: ltr;
+  position: relative;
+  display: flex;
+  height: 100%;
+  width: calc(var(--white-w) * 52);
+  touch-action: none;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.key {
+  position: relative;
+  flex: 0 0 var(--white-w);
+  height: 100%;
+  border: 1px solid #b9b4a8;
+  border-top: none;
+  border-radius: 0 0 5px 5px;
+  background: var(--white-key);
+  color: #6b675c;
+  cursor: pointer;
+  transition: background 0.05s;
+}
+
+.key.white.active {
+  background: var(--white-key-active);
+}
+
+.key.black {
+  position: absolute;
+  top: 0;
+  /* left is set from JS per key */
+  width: var(--black-w);
+  height: 58%;
+  background: var(--black-key);
+  border: 1px solid #000;
+  border-radius: 0 0 4px 4px;
+  color: #b9bdc9;
+  z-index: 2;
+}
+
+.key.black.active {
+  background: var(--black-key-active);
+}
+
+.key .label {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: max(10px, calc(var(--white-w) * 0.26));
+  pointer-events: none;
+}
+
+.key .label.c4 {
+  font-weight: 700;
+}
+
+/* ---------- Loading overlay ---------- */
+
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--bg-overlay);
+  backdrop-filter: blur(3px);
+  transition: opacity 0.3s;
+}
+
+.loading-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading-overlay .title {
+  font-size: 17px;
+}
+
+.progress-track {
+  direction: ltr; /* progress always fills left-to-right */
+  width: min(320px, 70vw);
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 4px;
+  background: var(--accent);
+  transition: width 0.2s linear;
+}
+
+.primary-btn {
+  padding: 10px 22px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.1s;
+}
+
+.primary-btn:active {
+  transform: scale(0.96);
+}
+
+.primary-btn:disabled {
+  filter: grayscale(0.6);
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ---------- Settings sheet ---------- */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg-overlay);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.sheet-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sheet {
+  width: min(480px, 100%);
+  max-height: 80dvh;
+  overflow-y: auto;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 16px 16px 0 0;
+  padding: 16px 18px calc(18px + env(safe-area-inset-bottom));
+  transform: translateY(24px);
+  transition: transform 0.22s ease;
+}
+
+.sheet-backdrop.open .sheet {
+  transform: translateY(0);
+}
+
+.sheet h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.setting-row:first-of-type {
+  border-top: none;
+}
+
+.setting-row .setting-name {
+  font-size: 14px;
+}
+
+.setting-row .setting-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.setting-row select,
+.setting-row input[type="range"] {
+  accent-color: var(--accent);
+  font-family: inherit;
+}
+
+.setting-row select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+/* Toggle switch */
+.switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  flex: 0 0 auto;
+}
+
+.switch input {
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  position: absolute;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.switch .track {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: var(--border);
+  transition: background 0.15s;
+}
+
+.switch .track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.switch input:checked + .track {
+  background: var(--accent);
+}
+
+.switch input:checked + .track::after {
+  transform: translateX(-20px);
+}
+
+[dir="ltr"] .switch input:checked + .track::after {
+  transform: translateX(20px);
+}
+
+.advanced-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 0;
+  margin-top: 6px;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.advanced-toggle .chevron {
+  transition: transform 0.2s;
+}
+
+.advanced-toggle.open .chevron {
+  transform: rotate(180deg);
+}
+
+.advanced-body {
+  overflow: hidden;
+  max-height: 0;
+  transition: max-height 0.25s ease;
+}
+
+.advanced-body.open {
+  max-height: 600px;
+}
+
+.latency-readout {
+  font-size: 12px;
+  color: var(--text-dim);
+  direction: ltr;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Narrow screens: nav becomes a bottom bar ---------- */
+
+@media (max-width: 700px) {
+  .app {
+    flex-direction: column;
+  }
+
+  .side-nav {
+    order: 2;
+    flex: 0 0 var(--nav-height);
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+    border-inline-start: none;
+    border-top: 1px solid var(--border);
+  }
+
+  .nav-tab {
+    flex: 1;
+    padding: 4px;
+  }
+
+  .main {
+    order: 1;
+    min-height: 0;
+  }
+}
