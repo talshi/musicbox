@@ -5,6 +5,7 @@ import { ICONS } from "./ui/icons.js";
 import { PianoView } from "./piano/piano-view.js";
 import { PadsView } from "./pads/pads-view.js";
 import { DrumsView } from "./drums/drums-view.js";
+import { APP_VERSION } from "./version.js";
 
 const TABS = [
   { id: "piano", icon: ICONS.piano, labelKey: "navPiano", enabled: true },
@@ -28,6 +29,11 @@ function buildNav() {
     }
     nav.appendChild(btn);
   }
+  // Always-visible version stamp, so the live version is never in doubt.
+  const ver = document.createElement("span");
+  ver.className = "nav-version";
+  ver.textContent = APP_VERSION;
+  nav.appendChild(ver);
 }
 
 function showTab(id) {

@@ -878,3 +878,22 @@ body {
     font-size: 10px;
   }
 }
+
+/* Version stamp at the bottom of the side nav. */
+.nav-version {
+  margin-top: auto;
+  padding: 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+  text-align: center;
+  user-select: none;
+}
+
+@media (max-width: 700px) {
+  /* Bottom bar on phones: version sits at the end of the row. */
+  .nav-version {
+    margin-top: 0;
+    align-self: center;
+    padding: 4px 6px;
+  }
+}
