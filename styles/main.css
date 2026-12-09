@@ -328,6 +328,32 @@ body {
   font-weight: 700;
 }
 
+/* Computer-keyboard shortcut badge (A-K on whites, W-U on blacks) */
+.key .shortcut {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 16px;
+  padding: 1px 3px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: max(9px, calc(var(--white-w) * 0.22));
+  line-height: 1.3;
+  text-align: center;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.key.black .shortcut {
+  bottom: 6px;
+}
+
+/* When note labels are on too, lift the shortcut badge above them */
+.key .label:not([hidden]) ~ .shortcut {
+  bottom: 40px;
+}
+
 /* ---------- Loading overlay ---------- */
 
 .loading-overlay {
