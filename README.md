@@ -145,3 +145,10 @@ pass `baseUrl` to `SplendidGrandPiano` — no other code changes needed.
 ## License
 
 Code: MIT. Salamander samples: CC-BY 3.0 (Alexander Holm). smplr: MIT (danigb).
+
+## Cache busting
+
+GitHub Pages caches assets for 10 minutes. Every change bumps `?v=N` in
+`index.html`: the css link, the `main.js` tag, and the import map, which
+versions every internal ES module so returning visitors never run stale
+code after a deploy.
