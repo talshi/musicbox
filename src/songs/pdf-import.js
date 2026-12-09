@@ -181,7 +181,7 @@ export class PdfImportDialog {
         if (kept.length) {
           out.push({
             id: `custom-pdf-${entry.page}`,
-            lang: /[\u0590-\u05FF]/.test(kept[0]?.lyric ?? "") ? "he" : "en",
+            lang: /[\u0590-\u05FF]/.test(entry.title + " " + kept.slice(0, 10).map((l) => l.lyric).join(" ")) ? "he" : "en",
             title: entry.title,
             artist: entry.artist,
             sections: [{ lines: kept.map(serializeLine) }],

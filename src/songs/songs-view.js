@@ -271,7 +271,7 @@ export class SongsView {
   // a song's language comes from its lyrics, not a stored flag (early bulk
   // imports stored "he" for every song)
   #langOf(song) {
-    const sample = (song.sections?.[0]?.lines ?? []).slice(0, 3).join(" ");
+    const sample = song.title + " " + (song.sections?.[0]?.lines ?? []).slice(0, 10).join(" ");
     return /[\u0590-\u05FF]/.test(sample) ? "he" : "en";
   }
 
