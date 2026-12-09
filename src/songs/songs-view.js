@@ -15,6 +15,8 @@ import { SONGS } from "./songs-data.js";
 import { POPULAR_TITLES } from "./popular-titles.js";
 import { loadCustomSongs, saveCustomSong, deleteCustomSong } from "./custom-songs.js";
 import { parseLine, transposeLine } from "./chords.js";
+import { parsePasteText } from "./chord-import.js";
+import { PdfImportDialog } from "./pdf-import.js";
 
 const STATE_KEY = "musicbox:songs-state";
 const FONT_SIZES = [13, 14, 15, 16, 18, 20, 22, 25];
@@ -73,6 +75,14 @@ export class SongsView {
           <button class="chip-btn" id="transpose-up">+♯</button>
         </div>
       </div>
+      <div class="import-bar" id="import-bar">
+        <button class="chip-btn" id="import-pdf-btn"></button>
+        <button class="chip-btn" id="smart-paste-btn"></button>
+        <span class="spacer"></span>
+        <button class="chip-btn" id="export-btn"></button>
+        <button class="chip-btn" id="import-file-btn"></button>
+        <input type="file" id="import-file-input" accept=".json,application/json" hidden />
+      </div>
       <div class="song-list" id="song-list"></div>
       <div class="song-sheet" id="song-sheet" hidden>
         <h1 class="song-title" id="song-title"></h1>
@@ -89,6 +99,7 @@ export class SongsView {
           </select>
         </div>
         <div class="editor-hint" id="ed-hint"></div>
+        <div class="editor-import-stats" id="ed-import-stats" hidden></div>
         <textarea id="ed-lyrics" rows="6" spellcheck="false"></textarea>
         <div class="editor-preview" id="ed-preview"></div>
         <div class="editor-actions">
@@ -127,6 +138,17 @@ export class SongsView {
       this.#renderPreview();
     });
     view.querySelector("#ed-save").addEventListener("click", () => this.#saveEditor());
+    view.querySelector("#import-pdf-btn").addEventListener("click", () =>
+      new PdfImportDialog((r) => this.#showImported(r)).open()
+    );
+    view.querySelector("#smart-paste-btn").addEventListener("click", () => this.#openPasteDialog());
+    view.querySelector("#export-btn").addEventListener("click", () => this.#exportSongs());
+    const importFileInput = view.querySelector("#import-file-input");
+    view.querySelector("#import-file-btn").addEventListener("click", () => importFileInput.click());
+    importFileInput.addEventListener("change", () => {
+      if (importFileInput.files[0]) this.#importSongs(importFileInput.files[0]);
+      importFileInput.value = "";
+    });
     view.querySelector("#chord-apply").addEventListener("click", () => this.#applyChord());
     view.querySelector("#chord-remove").addEventListener("click", () => this.#removeChord());
     this.chordInput.addEventListener("keydown", (e) => {
@@ -149,6 +171,10 @@ export class SongsView {
     this.container.querySelector("#ed-lyrics").placeholder = t("editorLyricsHint");
     this.container.querySelector("#ed-save").textContent = t("editorSave");
     this.chordInput.placeholder = t("editorChordPlaceholder");
+    this.container.querySelector("#import-pdf-btn").textContent = t("songsImportPdf");
+    this.container.querySelector("#smart-paste-btn").textContent = t("songsSmartPaste");
+    this.container.querySelector("#export-btn").textContent = t("songsExport");
+    this.container.querySelector("#import-file-btn").textContent = t("songsImportFile");
     if (this.screen === "list") this.#renderList();
     else if (this.screen === "sheet") this.#renderSheet();
   }
@@ -160,6 +186,7 @@ export class SongsView {
     this.listEl.hidden = name !== "list";
     this.sheetEl.hidden = name !== "sheet";
     this.editorEl.hidden = name !== "editor";
+    this.container.querySelector("#import-bar").hidden = name !== "list";
     this.backBtn.hidden = name === "list";
     this.controls.hidden = name !== "sheet";
     this.addBtn.hidden = name !== "list";
@@ -306,6 +333,10 @@ export class SongsView {
   // ---------- editor ----------
 
   #showEditor(song = null, prefill = null) {
+    this.importStats = null;
+    this.importUnanchored = [];
+    this.pendingChord = null;
+    this.container.querySelector("#ed-import-stats").hidden = true;
     const lines = song
       ? song.sections[0].lines.map((raw) => parseLine(raw))
       : [{ lyric: "", chords: [] }];
@@ -322,6 +353,142 @@ export class SongsView {
     q("#ed-lyrics").value = lines.map((l) => l.lyric).join("\n");
     this.#syncEditorDir();
     this.#renderPreview();
+  }
+
+  // ---------- import (PDF / smart paste) ----------
+
+  #showImported(result) {
+    this.editor = {
+      songId: null,
+      lines: result.lines.map((l) => ({ lyric: l.lyric, chords: l.chords.map((c) => ({ ...c })) })),
+    };
+    this.importStats = { ...result.stats };
+    this.importUnanchored = [...result.unanchored];
+    this.pendingChord = null;
+    this.dirTouched = true;
+    this.#setScreen("editor");
+    const q = (s) => this.container.querySelector(s);
+    q("#ed-title").value = result.title || "";
+    q("#ed-artist").value = result.artist || "";
+    q("#ed-dir").value = result.lines.some((l) => /[\u0590-\u05FF]/.test(l.lyric)) ? "he" : "en";
+    q("#ed-lyrics").value = this.editor.lines.map((l) => l.lyric).join("\n");
+    this.#syncEditorDir();
+    this.#renderImportStats();
+    this.#renderPreview();
+  }
+
+  // Stats banner + tray of chords the parser could not place. Picking a
+  // chip arms it; the next word click places it there in one tap.
+  #renderImportStats() {
+    const el = this.container.querySelector("#ed-import-stats");
+    if (!this.importStats) {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    el.innerHTML = "";
+    const { anchored } = this.importStats;
+    const n = this.importUnanchored.length;
+    const stat = document.createElement("div");
+    stat.className = "import-stat-text";
+    stat.textContent = t("importStats", anchored, anchored + n);
+    el.appendChild(stat);
+    if (n) {
+      const label = document.createElement("div");
+      label.className = "import-tray-label";
+      label.textContent = t("importTray", n);
+      el.appendChild(label);
+      const tray = document.createElement("div");
+      tray.className = "import-tray";
+      this.importUnanchored.forEach((chord, i) => {
+        const chip = document.createElement("button");
+        chip.className = "chord-chip";
+        chip.textContent = chord;
+        chip.addEventListener("click", () => {
+          this.pendingChord = this.pendingChord?.idx === i ? null : { chord, idx: i };
+          tray.querySelectorAll(".chord-chip").forEach((c, j) =>
+            c.classList.toggle("active", this.pendingChord?.idx === j)
+          );
+        });
+        tray.appendChild(chip);
+      });
+      el.appendChild(tray);
+    }
+  }
+
+  #openPasteDialog() {
+    const overlay = document.createElement("div");
+    overlay.className = "import-overlay";
+    overlay.innerHTML = `
+      <div class="import-dialog" dir="rtl">
+        <div class="import-head">
+          <span class="import-title">${t("pasteDialogTitle")}</span>
+          <button class="icon-btn" id="paste-close">✕</button>
+        </div>
+        <div class="import-note">${t("pasteHint")}</div>
+        <textarea id="paste-text" rows="10" spellcheck="false"></textarea>
+        <div class="import-error" id="paste-warn" hidden></div>
+        <div class="import-actions">
+          <button class="primary-btn" id="paste-parse">${t("pasteParse")}</button>
+          <button class="chip-btn" id="paste-cancel">${t("pasteCancel")}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const q = (s) => overlay.querySelector(s);
+    const close = () => overlay.remove();
+    q("#paste-close").addEventListener("click", close);
+    q("#paste-cancel").addEventListener("click", close);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) close();
+    });
+    let warned = false;
+    q("#paste-parse").addEventListener("click", () => {
+      const result = parsePasteText(q("#paste-text").value);
+      if (!result.lines.length) return;
+      if (result.degenerate && !warned) {
+        warned = true;
+        const warn = q("#paste-warn");
+        warn.textContent = t("pasteDegenerate");
+        warn.hidden = false;
+        q("#paste-parse").textContent = t("pasteContinue");
+        return;
+      }
+      close();
+      this.#showImported(result);
+    });
+    q("#paste-text").focus();
+  }
+
+  // ---------- export / import file ----------
+
+  #exportSongs() {
+    const songs = loadCustomSongs();
+    if (!songs.length) return;
+    const payload = { app: "musicbox", kind: "custom-songs", version: 1, exportedAt: new Date().toISOString(), songs };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "musicbox-songs.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  async #importSongs(file) {
+    try {
+      const data = JSON.parse(await file.text());
+      const songs = Array.isArray(data) ? data : data.songs;
+      if (!Array.isArray(songs)) throw new Error("bad file");
+      let n = 0;
+      for (const s of songs) {
+        if (!s || typeof s.title !== "string" || !Array.isArray(s.sections)) continue;
+        saveCustomSong({ ...s, id: typeof s.id === "string" ? s.id : `custom-${Date.now()}-${n}` });
+        n++;
+      }
+      if (!n) throw new Error("no songs");
+      this.#renderList();
+    } catch {
+      alert(t("importFileError"));
+    }
   }
 
   // Keep the lyric textarea's direction aligned with the sheet direction.
@@ -358,7 +525,23 @@ export class SongsView {
     preview.style.fontSize = `${fontSize}px`;
     this.editor.lines.forEach((line, lineIdx) => {
       const el = renderSheetLine(line.lyric, line.chords, fontSize, {
-        onWordClick: (pos) => this.#openChordPop(lineIdx, pos),
+        onWordClick: (pos) => {
+          // an armed tray chord lands on the next tapped word in one tap
+          if (this.pendingChord) {
+            const { chord, idx } = this.pendingChord;
+            const chords = this.editor.lines[lineIdx].chords;
+            const existing = chords.find((c) => c.pos === pos);
+            if (existing) existing.chord = chord;
+            else chords.push({ pos, chord });
+            this.importUnanchored.splice(idx, 1);
+            this.pendingChord = null;
+            this.importStats.anchored++;
+            this.#renderImportStats();
+            this.#renderPreview();
+            return;
+          }
+          this.#openChordPop(lineIdx, pos);
+        },
       });
       preview.appendChild(el);
     });
