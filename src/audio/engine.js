@@ -17,6 +17,7 @@
 //                           Add base+output for the full path to the speaker.
 
 import { SplendidGrandPiano, DrumMachine, Reverb, CacheStorage } from "../../vendor/smplr.mjs";
+import { fetchMachineInstrument } from "./machines.js";
 
 let context = null;
 let masterGain = null;
@@ -101,10 +102,11 @@ export function setReverbMix(piano, mix01) {
  * "MFB-512"). One-shot samples stream from the same CDN and share the
  * CacheStorage cache; drums.start({ note: "<sample name>" }) plays a pad.
  */
-export function createDrums({ machine, onLoadProgress } = {}) {
+export async function createDrums({ machine, onLoadProgress } = {}) {
   const ctx = getContext();
+  const instrument = await fetchMachineInstrument(machine);
   return DrumMachine(ctx, {
-    instrument: machine,
+    instrument,
     destination: masterGain,
     storage: CacheStorage(),
     onStart: onNoteStart,

@@ -209,7 +209,7 @@ export class PadsView {
     this.startBtn.disabled = true;
     this.progressFill.style.width = "0%";
     this.loadingCount.textContent = "";
-    const drums = createDrums({
+    const drums = await createDrums({
       machine: pack.machine,
       onLoadProgress: ({ loaded, total }) => {
         const pct = total ? (loaded / total) * 100 : 0;
@@ -221,6 +221,7 @@ export class PadsView {
         }
       },
     });
+    if (this.pack !== pack) return; // a newer pack switch won the race
     this.drums = drums;
     // The ready promise resolves when the instrument json is in; samples keep
     // streaming after that, so the overlay stays until the first sample lands.
