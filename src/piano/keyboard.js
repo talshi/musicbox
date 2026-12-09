@@ -33,6 +33,22 @@ const KEY_BADGES = {
 };
 const BASE_MIDI = 60; // C4 — the anchor: A plays middle C, K the C above it.
 
+// Kids display aids (Boomwhackers/Chroma-Notes standard pitch colors):
+// C red, D orange, E yellow, F green, G light blue, A purple, B pink.
+// Each entry: [resting color, pressed color].
+const PITCH_COLORS = {
+  0: ["#ef6a63", "#d64940"],
+  2: ["#f2a355", "#e08a33"],
+  4: ["#f0e26b", "#d6c53f"],
+  5: ["#6fc46f", "#4da94d"],
+  7: ["#6fc7e8", "#42a9d4"],
+  9: ["#b08be0", "#9266cc"],
+  11: ["#ef8fbf", "#dd66a4"],
+};
+
+// Five-finger home position: C D E F G of the anchor octave = fingers 1-5.
+const FIVE_FINGER_OFFSETS = [0, 2, 4, 5, 7];
+
 const isBlack = (midi) => BLACK_OFFSETS.has(midi % 12);
 const midiToLatin = (midi) => NOTE_NAMES_LATIN[midi % 12] + (Math.floor(midi / 12) - 1);
 const midiToHebrew = (midi) => NOTE_NAMES_HEBREW[midi % 12];
@@ -56,6 +72,8 @@ export class PianoKeyboard {
     this.keysByMidi = new Map(); // midi → element
     this.shortcutHints = true; // show A-K / W-U badges on the mapped keys
     this.anchorMidi = BASE_MIDI; // lowest C visible on screen; shortcuts follow it
+    this.keyColorsOn = false;
+    this.fiveFingerOn = false;
 
     this.#build();
     this.#bindPointerEvents();
@@ -185,6 +203,7 @@ export class PianoKeyboard {
     if (anchor !== this.anchorMidi) {
       this.anchorMidi = anchor;
       this.#renderShortcutHints();
+      this.#renderFingerHints();
     }
   }
 
@@ -403,6 +422,53 @@ export class PianoKeyboard {
     };
     window.addEventListener("keydown", this._onKeyDown);
     window.addEventListener("keyup", this._onKeyUp);
+  }
+
+  /** Kids mode: tint white keys by pitch class (Boomwhackers colors). */
+  setKeyColors(on) {
+    this.keyColorsOn = on;
+    for (const [midi, key] of this.keysByMidi) {
+      if (isBlack(midi)) continue;
+      const colors = PITCH_COLORS[midi % 12];
+      if (on && colors) {
+        key.style.setProperty("--kid-color", colors[0]);
+        key.style.setProperty("--kid-color-active", colors[1]);
+      } else {
+        key.style.removeProperty("--kid-color");
+        key.style.removeProperty("--kid-color-active");
+      }
+    }
+  }
+
+  /** Kids mode: numbers 1-5 on the C-G home position of the visible octave. */
+  setFiveFinger(on) {
+    this.fiveFingerOn = on;
+    this.#renderFingerHints();
+  }
+
+  /** Draw finger numbers for the current anchor octave; follows the view. */
+  #renderFingerHints() {
+    for (const el of this.keyboardEl.querySelectorAll(".finger")) el.remove();
+    if (!this.fiveFingerOn) return;
+    FIVE_FINGER_OFFSETS.forEach((offset, i) => {
+      const key = this.keysByMidi.get(this.anchorMidi + offset);
+      if (!key) return;
+      const badge = document.createElement("span");
+      badge.className = "finger";
+      badge.textContent = String(i + 1);
+      key.appendChild(badge);
+    });
+  }
+
+  /** Kids mode: dot marker on Middle C (C4, midi 60). */
+  setMiddleCMarker(on) {
+    const key = this.keysByMidi.get(BASE_MIDI);
+    if (!key) return;
+    key.querySelector(".mid-c-dot")?.remove();
+    if (!on) return;
+    const dot = document.createElement("span");
+    dot.className = "mid-c-dot";
+    key.appendChild(dot);
   }
 
   /** Remove window-level listeners when the view is torn down. */

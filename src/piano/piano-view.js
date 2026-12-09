@@ -21,6 +21,9 @@ const DEFAULT_SETTINGS = {
   velocityByTouch: true,
   labels: "off", // "off" | "latin" | "hebrew"
   shortcuts: true, // A-K / W-U letter badges on the mapped keys
+  keyColors: false, // kids: Boomwhackers pitch colors on white keys
+  fiveFinger: false, // kids: 1-5 numbers on the C-G home position
+  middleC: false, // kids: dot marker on Middle C
 };
 
 export class PianoView {
@@ -85,6 +88,18 @@ export class PianoView {
           <div class="setting-row">
             <div><div class="setting-name" data-s="settingShortcuts"></div><div class="setting-hint" data-s="settingShortcutsHint"></div></div>
             <label class="switch"><input type="checkbox" id="shortcuts-toggle" /><span class="track"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-name" data-s="settingKeyColors"></div><div class="setting-hint" data-s="settingKeyColorsHint"></div></div>
+            <label class="switch"><input type="checkbox" id="keycolors-toggle" /><span class="track"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-name" data-s="settingFiveFinger"></div><div class="setting-hint" data-s="settingFiveFingerHint"></div></div>
+            <label class="switch"><input type="checkbox" id="fivefinger-toggle" /><span class="track"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-name" data-s="settingMiddleC"></div><div class="setting-hint" data-s="settingMiddleCHint"></div></div>
+            <label class="switch"><input type="checkbox" id="middlec-toggle" /><span class="track"></span></label>
           </div>
           <div class="setting-row">
             <div class="setting-name" data-s="settingLabels"></div>
@@ -227,6 +242,33 @@ export class PianoView {
       this.#saveSettings();
     });
     this.keyboard.setShortcutHints(this.settings.shortcuts);
+
+    const keyColorsToggle = view.querySelector("#keycolors-toggle");
+    keyColorsToggle.checked = this.settings.keyColors;
+    keyColorsToggle.addEventListener("change", () => {
+      this.settings.keyColors = keyColorsToggle.checked;
+      this.keyboard.setKeyColors(this.settings.keyColors);
+      this.#saveSettings();
+    });
+    this.keyboard.setKeyColors(this.settings.keyColors);
+
+    const fiveFingerToggle = view.querySelector("#fivefinger-toggle");
+    fiveFingerToggle.checked = this.settings.fiveFinger;
+    fiveFingerToggle.addEventListener("change", () => {
+      this.settings.fiveFinger = fiveFingerToggle.checked;
+      this.keyboard.setFiveFinger(this.settings.fiveFinger);
+      this.#saveSettings();
+    });
+    this.keyboard.setFiveFinger(this.settings.fiveFinger);
+
+    const middleCToggle = view.querySelector("#middlec-toggle");
+    middleCToggle.checked = this.settings.middleC;
+    middleCToggle.addEventListener("change", () => {
+      this.settings.middleC = middleCToggle.checked;
+      this.keyboard.setMiddleCMarker(this.settings.middleC);
+      this.#saveSettings();
+    });
+    this.keyboard.setMiddleCMarker(this.settings.middleC);
 
     const langSelect = view.querySelector("#lang-select");
     langSelect.addEventListener("change", () => {
