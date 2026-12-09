@@ -30,6 +30,12 @@ export const ICONS = {
     '<rect x="4" y="14" width="16" height="6" rx="3"/>' +
       '<path d="M12 14V4M8 8l4-4 4 4"/>'
   ),
+  back: svg('<path d="M9 6l6 6-6 6"/>'),
+  song: svg(
+    '<path d="M9 18V5l12-2v13"/>' +
+      '<circle cx="6" cy="18" r="3"/>' +
+      '<circle cx="18" cy="16" r="3"/>'
+  ),
   metronome: svg(
     '<path d="M8 3h8l4 18H4z"/>' +
       '<path d="M12 7l4 9"/>' +

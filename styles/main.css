@@ -1026,3 +1026,104 @@ body {
 .metro-btn svg {
   transition: transform 90ms ease-out;
 }
+
+/* songs view */
+.songs-view {
+  padding: 12px;
+}
+
+.song-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  padding: 8px 4px;
+}
+
+.song-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+
+.song-card:active {
+  border-color: var(--accent);
+}
+
+.song-card-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.song-card-artist {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.song-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.transpose-val {
+  min-width: 3ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.song-sheet {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 8px 48px;
+}
+
+.song-title {
+  font-size: 1.5em;
+  margin: 0 0 2px;
+}
+
+.song-artist {
+  color: var(--text-dim);
+  margin-bottom: 24px;
+}
+
+.song-section {
+  margin-bottom: 28px;
+}
+
+.song-section-name {
+  font-weight: 600;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+
+.song-line {
+  margin-bottom: 18px;
+  line-height: 1.5;
+}
+
+.song-chords-row {
+  position: relative;
+  height: 1.3em;
+}
+
+.song-chord {
+  position: absolute;
+  top: 0;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: pre;
+}
+
+.song-lyrics-row {
+  white-space: pre-wrap;
+}
