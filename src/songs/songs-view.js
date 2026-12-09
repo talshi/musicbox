@@ -32,6 +32,9 @@ export class SongsView {
     this.screen = "list"; // list | sheet | editor
     this.song = null;
     this.editor = null; // {songId, lines:[{lyric,chords}], dir}
+    this.libQuery = "";
+    this.libSort = "recent"; // recent | title | artist
+    this.libFilter = "all"; // all | he | en
     this.#build();
   }
 
@@ -55,6 +58,10 @@ export class SongsView {
     this.container.innerHTML = "";
     const view = document.createElement("section");
     view.className = "songs-view";
+    view.addEventListener("scroll", () => {
+      if (this.screen !== "list" || !this.libRows || this.libShown >= this.libRows.length) return;
+      if (view.scrollTop + view.clientHeight > view.scrollHeight - 600) this.#appendLibChunk();
+    });
     view.innerHTML = `
       <div class="piano-toolbar">
         <button class="icon-btn" id="back-btn" hidden>${ICONS.back}</button>
@@ -200,32 +207,40 @@ export class SongsView {
     const custom = loadCustomSongs();
 
     if (custom.length > 0) {
-      this.listEl.appendChild(this.#sectionHeader(t("songsPersonal")));
-      const grid = this.#grid();
-      for (const song of custom) {
-        const card = document.createElement("div");
-        card.className = "song-card";
-        card.dir = song.lang === "he" ? "rtl" : "ltr";
-        card.innerHTML = `
-          <span class="song-card-title">${escapeHtml(song.title)} <span class="song-tag">${t("songsPersonalTag")}</span></span>
-          <span class="song-card-artist">${escapeHtml(song.artist ?? "")}</span>
-          <span class="song-card-actions">
-            <button class="chip-btn" data-act="edit">${t("editorEdit")}</button>
-            <button class="chip-btn" data-act="delete">${t("editorDelete")}</button>
-          </span>`;
-        card.addEventListener("click", (e) => {
-          const act = e.target.closest("[data-act]")?.dataset.act;
-          if (act === "edit") this.#showEditor(song);
-          else if (act === "delete") {
-            if (confirm(t("editorConfirmDelete", song.title))) {
-              deleteCustomSong(song.id);
-              this.#renderList();
-            }
-          } else this.#showSong(song);
-        });
-        grid.appendChild(card);
-      }
-      this.listEl.appendChild(grid);
+      this.listEl.appendChild(this.#sectionHeader(t("songsPersonalCount", custom.length)));
+      const controls = document.createElement("div");
+      controls.className = "lib-controls";
+      controls.innerHTML = `
+        <input type="search" id="lib-search" class="editor-input" placeholder="${t("libSearch")}" value="${escapeHtml(this.libQuery)}" />
+        <select id="lib-sort" class="editor-input">
+          <option value="recent">${t("libSortRecent")}</option>
+          <option value="title">${t("libSortTitle")}</option>
+          <option value="artist">${t("libSortArtist")}</option>
+        </select>
+        <select id="lib-filter" class="editor-input">
+          <option value="all">${t("libFilterAll")}</option>
+          <option value="he">עברית</option>
+          <option value="en">English</option>
+        </select>`;
+      controls.querySelector("#lib-sort").value = this.libSort;
+      controls.querySelector("#lib-filter").value = this.libFilter;
+      controls.querySelector("#lib-search").addEventListener("input", (e) => {
+        this.libQuery = e.target.value;
+        this.#renderLibRows();
+      });
+      controls.querySelector("#lib-sort").addEventListener("change", (e) => {
+        this.libSort = e.target.value;
+        this.#renderLibRows();
+      });
+      controls.querySelector("#lib-filter").addEventListener("change", (e) => {
+        this.libFilter = e.target.value;
+        this.#renderLibRows();
+      });
+      this.listEl.appendChild(controls);
+      this.libRowsEl = document.createElement("div");
+      this.libRowsEl.className = "lib-rows";
+      this.listEl.appendChild(this.libRowsEl);
+      this.#renderLibRows();
     }
 
     this.listEl.appendChild(this.#sectionHeader(t("songsBuiltIn")));
@@ -251,6 +266,57 @@ export class SongsView {
       pop.appendChild(card);
     }
     this.listEl.appendChild(pop);
+  }
+
+  #filteredLib() {
+    const q = this.libQuery.trim().toLowerCase();
+    let rows = loadCustomSongs();
+    if (this.libFilter !== "all") rows = rows.filter((s) => (s.lang ?? "he") === this.libFilter);
+    if (q) rows = rows.filter((s) => `${s.title} ${s.artist ?? ""}`.toLowerCase().includes(q));
+    if (this.libSort === "title") rows = [...rows].sort((a, b) => a.title.localeCompare(b.title, "he"));
+    else if (this.libSort === "artist")
+      rows = [...rows].sort((a, b) => (a.artist ?? "").localeCompare(b.artist ?? "", "he") || a.title.localeCompare(b.title, "he"));
+    // "recent" keeps storage order (newest first)
+    return rows;
+  }
+
+  #renderLibRows() {
+    if (!this.libRowsEl) return;
+    this.libRows = this.#filteredLib();
+    this.libShown = 0;
+    this.libRowsEl.innerHTML = "";
+    this.#appendLibChunk();
+  }
+
+  #appendLibChunk() {
+    if (!this.libRowsEl || !this.libRows) return;
+    const CHUNK = 120;
+    const slice = this.libRows.slice(this.libShown, this.libShown + CHUNK);
+    const frag = document.createDocumentFragment();
+    for (const song of slice) {
+      const row = document.createElement("div");
+      row.className = "song-row";
+      row.dir = song.lang === "he" ? "rtl" : "ltr";
+      row.innerHTML = `
+        <span class="song-row-title">${escapeHtml(song.title)}</span>
+        <span class="song-row-artist">${escapeHtml(song.artist ?? "")}</span>
+        <span class="spacer"></span>
+        <button class="chip-btn song-row-act" data-act="edit">${t("editorEdit")}</button>
+        <button class="chip-btn song-row-act" data-act="delete">${t("editorDelete")}</button>`;
+      row.addEventListener("click", (e) => {
+        const act = e.target.closest("[data-act]")?.dataset.act;
+        if (act === "edit") this.#showEditor(song);
+        else if (act === "delete") {
+          if (confirm(t("editorConfirmDelete", song.title))) {
+            deleteCustomSong(song.id);
+            this.#renderList();
+          }
+        } else this.#showSong(song);
+      });
+      frag.appendChild(row);
+    }
+    this.libRowsEl.appendChild(frag);
+    this.libShown += slice.length;
   }
 
   #sectionHeader(text, hint = null) {
