@@ -3,14 +3,16 @@
 import { t, getLanguage, setLanguage } from "./i18n.js";
 import { ICONS } from "./ui/icons.js";
 import { PianoView } from "./piano/piano-view.js";
+import { PadsView } from "./pads/pads-view.js";
 
 const TABS = [
   { id: "piano", icon: ICONS.piano, labelKey: "navPiano", enabled: true },
+  { id: "pads", icon: ICONS.pads, labelKey: "navPads", enabled: true },
   { id: "drums", icon: ICONS.drums, labelKey: "navDrums", enabled: false },
 ];
 
 let activeTab = null;
-let pianoView = null;
+let currentView = null;
 
 function buildNav() {
   const nav = document.getElementById("side-nav");
@@ -28,20 +30,22 @@ function buildNav() {
 }
 
 function showTab(id) {
+  // Tear down the previous view: its window-level listeners must not
+  // outlive it, or keys would trigger notes on a hidden instrument.
+  currentView?.destroy?.();
   activeTab = id;
   const main = document.getElementById("main");
   main.innerHTML = "";
-  if (id === "piano") {
-    pianoView = new PianoView(main);
-    pianoView.onLanguageChange = applyLanguage;
-  }
+  if (id === "piano") currentView = new PianoView(main);
+  if (id === "pads") currentView = new PadsView(main);
+  if (currentView) currentView.onLanguageChange = applyLanguage;
   buildNav();
 }
 
 function applyLanguage(lang) {
   setLanguage(lang);
   buildNav();
-  pianoView?.applyStrings();
+  currentView?.applyStrings();
 }
 
 // Initial language (persisted; Hebrew by default).

@@ -10,6 +10,12 @@ export const ICONS = {
       '<path d="M6 13h4v7H6zM14 13h4v7h-4z" fill="currentColor" stroke="none" opacity="0.35"/>' +
       '<path d="M2 13h20"/>'
   ),
+  pads: svg(
+    '<rect x="3" y="3" width="8" height="8" rx="1.5"/>' +
+      '<rect x="13" y="3" width="8" height="8" rx="1.5"/>' +
+      '<rect x="3" y="13" width="8" height="8" rx="1.5"/>' +
+      '<rect x="13" y="13" width="8" height="8" rx="1.5" fill="currentColor" stroke="none" opacity="0.35"/>'
+  ),
   drums: svg(
     '<ellipse cx="12" cy="6" rx="9" ry="3"/>' +
       '<path d="M3 6v6c0 1.7 4 3 9 3s9-1.3 9-3V6"/>' +

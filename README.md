@@ -3,7 +3,7 @@
 Musical instruments in the browser — piano first, drums next. Hebrew RTL UI,
 touch-first, free to host, no build step.
 
-**Live:** _deployed URL goes here once hosting is set up_
+**Live:** https://talshi.github.io/musicbox/
 
 ## What it is
 
@@ -11,8 +11,16 @@ touch-first, free to host, no build step.
   [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano)
   samples through the [smplr](https://github.com/danigb/smplr/) library.
   Multi-touch, glissando, sustain pedal, velocity by touch position,
-  concert-hall reverb, pinch-to-zoom + drag minimap, computer-keyboard input.- **Drums:** planned next (smplr DrumMachine).
-- **Later:** metronome / tuner / rhythm coach, personal chord book.
+  concert-hall reverb, pinch-to-zoom + drag minimap, computer-keyboard input.
+- **Pads (v2):** a generic 4x4 pad grid. Each pad is a named sample slot —
+  the grid itself is instrument-agnostic, so any sound pack can load into it.
+  Ships with drum-machine packs in the classic naming style (Electronic =
+  TR-808 default, Studio = LM-2, Dance = Casio-RZ1, Rock = MFB-512) via
+  smplr's DrumMachine, with computer-keyboard play and badges.
+- **Later:** a visual drum-kit UI (Real Drum style) layered on the same packs,
+  kit themes, chord mode, recording + looper, synth, MIDI input,
+  metronome / tuner / rhythm coach, two-player mode, learning missions with
+  song tutorials, personal chord book.
 
 ## Running locally
 
@@ -30,7 +38,7 @@ python3 -m http.server 8000
 
 ## Computer keyboard shortcuts
 
-The piano is playable from a physical keyboard. The mapping follows physical
+The piano and the pads are both playable from a physical keyboard. The mapping follows physical
 key positions (`event.code`), so it works with any input language, including a
 Hebrew keyboard layout.
 
@@ -44,6 +52,15 @@ octave and the badges — and what each letter plays — move with the view.
 - `Space`: hold for the sustain pedal
 
 Toggle the on-key letter badges in Settings.
+
+### Pads
+
+The pad rows mirror the keyboard rows (badges on the pads, toggle in Settings):
+
+- `1 2 3 4` — top pad row (congas + shaker)
+- `Q W E R` — cymbal / rim / cowbell / clave row
+- `A S D F` — open hi-hat + toms row
+- `Z X C V` — bottom row: kick, snare, clap, closed hi-hat
 
 ## Deploying
 
@@ -70,6 +87,9 @@ src/
   audio/engine.js     Shared AudioContext, master volume, sample cache, latency metrics
   piano/piano-view.js Piano screen: toolbar, settings, loading, note routing
   piano/keyboard.js   88-key keyboard: multi-touch, glissando, zoom, minimap
+  pads/pads-view.js   Pads screen: toolbar, pack loading, settings
+  pads/pad-grid.js    Generic 4x4 pad grid: slots, hit flash, key badges
+  pads/packs.js       Sound packs: 16 semantic slots -> per-machine sample names
 vendor/smplr.mjs      Vendored smplr v1.3.0 (MIT) — pinned, no runtime CDN for code
 ```
 

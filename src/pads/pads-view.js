@@ -1,0 +1,229 @@
+// MusicBox — pads view: toolbar, generic pad grid, pack loading, settings.
+// Owns the smplr DrumMachine instance for the selected pack and translates
+// pad hits into one-shot samples.
+
+import { t } from "../i18n.js";
+import { ICONS } from "../ui/icons.js";
+import {
+  createDrums,
+  setMasterVolume,
+  unlockAudio,
+  markTouch,
+} from "../audio/engine.js";
+import { PadGrid } from "./pad-grid.js";
+import { SLOTS, PACKS, DEFAULT_PACK_ID, getPack } from "./packs.js";
+
+const SETTINGS_KEY = "musicbox:pads-settings";
+
+const DEFAULT_SETTINGS = {
+  volume: 0.8,
+  shortcuts: true, // letter badges on the pads
+  pack: DEFAULT_PACK_ID,
+};
+
+export class PadsView {
+  constructor(container) {
+    this.container = container;
+    this.settings = this.#loadSettings();
+    this.drums = null;
+    this.pack = getPack(this.settings.pack);
+    this.#build();
+    this.#loadPack(this.pack);
+  }
+
+  #loadSettings() {
+    try {
+      return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}") };
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  #saveSettings() {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+  }
+
+  // ---------- DOM ----------
+
+  #build() {
+    this.container.innerHTML = "";
+    const view = document.createElement("section");
+    view.className = "pads-view";
+    view.innerHTML = `
+      <div class="piano-toolbar">
+        <button class="icon-btn" id="volume-btn" data-tooltip="">${ICONS.volume}</button>
+        <div class="spacer"></div>
+        <button class="icon-btn" id="settings-btn" data-tooltip="">${ICONS.settings}</button>
+      </div>
+      <div class="volume-pop" id="volume-pop" hidden>
+        <input type="range" id="volume-slider" min="0" max="1" step="0.01" />
+      </div>
+      <div class="pad-grid-wrap" id="pad-grid-wrap"></div>
+      <div class="loading-overlay" id="loading">
+        <div class="title" id="loading-title"></div>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+        <div class="title" id="loading-count" style="font-size:13px;color:var(--text-dim)"></div>
+        <button class="primary-btn" id="start-btn" disabled></button>
+      </div>
+      <div class="sheet-backdrop" id="settings-sheet">
+        <div class="sheet" role="dialog" aria-modal="true">
+          <h2 data-i18n-title></h2>
+          <div class="setting-row">
+            <div><div class="setting-name" data-s="settingPack"></div><div class="setting-hint" data-s="settingPackHint"></div></div>
+            <select id="pack-select"></select>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-name" data-s="settingShortcuts"></div><div class="setting-hint" data-s="settingPadShortcutsHint"></div></div>
+            <label class="switch"><input type="checkbox" id="shortcuts-toggle" /><span class="track"></span></label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-name" data-s="settingLanguage"></div>
+            <select id="lang-select">
+              <option value="he">עברית</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    `;
+    this.container.appendChild(view);
+
+    this.volumePop = view.querySelector("#volume-pop");
+    this.volumeSlider = view.querySelector("#volume-slider");
+    this.loadingEl = view.querySelector("#loading");
+    this.progressFill = view.querySelector("#progress-fill");
+    this.loadingCount = view.querySelector("#loading-count");
+    this.startBtn = view.querySelector("#start-btn");
+    this.sheet = view.querySelector("#settings-sheet");
+    this.packSelect = view.querySelector("#pack-select");
+
+    for (const pack of PACKS) {
+      const opt = document.createElement("option");
+      opt.value = pack.id;
+      opt.dataset.pack = pack.id;
+      this.packSelect.appendChild(opt);
+    }
+    this.packSelect.value = this.settings.pack;
+
+    this.grid = new PadGrid(view.querySelector("#pad-grid-wrap"), {
+      onHit: (slotIndex) => this.#hit(slotIndex),
+    });
+    this.grid.render(SLOTS);
+    this.grid.setBadges(this.settings.shortcuts);
+
+    this.#bindToolbar(view);
+    this.#bindSettings(view);
+    this.applyStrings();
+  }
+
+  applyStrings() {
+    const q = (sel) => this.container.querySelector(sel);
+    q("#volume-btn").dataset.tooltip = t("tooltipVolume");
+    q("#settings-btn").dataset.tooltip = t("tooltipSettings");
+    q("#loading-title").textContent = t("loadingPack");
+    this.startBtn.textContent = t("startPlaying");
+    q("[data-i18n-title]").textContent = t("settingsTitle");
+    for (const el of this.container.querySelectorAll("[data-s]")) {
+      el.textContent = t(el.dataset.s);
+    }
+    const lang = document.documentElement.lang;
+    q("#lang-select").value = lang;
+    for (const opt of this.packSelect.options) {
+      const pack = getPack(opt.value);
+      opt.textContent = lang === "he" ? pack.he : pack.en;
+    }
+    this.grid?.render(SLOTS);
+  }
+
+  #bindToolbar(view) {
+    this.volumeSlider.value = this.settings.volume;
+    this.volumeSlider.addEventListener("input", () => {
+      this.settings.volume = Number(this.volumeSlider.value);
+      setMasterVolume(this.settings.volume);
+      this.#saveSettings();
+    });
+
+    view.querySelector("#volume-btn").addEventListener("click", () => {
+      this.volumePop.hidden = !this.volumePop.hidden;
+    });
+    this._onDocPointerDown = (e) => {
+      if (!this.volumePop.hidden && !e.target.closest("#volume-pop, #volume-btn")) {
+        this.volumePop.hidden = true;
+      }
+    };
+    document.addEventListener("pointerdown", this._onDocPointerDown);
+
+    view.querySelector("#settings-btn").addEventListener("click", () => this.sheet.classList.add("open"));
+    this.sheet.addEventListener("pointerdown", (e) => {
+      if (e.target === this.sheet) this.sheet.classList.remove("open");
+    });
+
+    this.startBtn.addEventListener("click", () => {
+      unlockAudio();
+      this.loadingEl.classList.add("hidden");
+    });
+  }
+
+  #bindSettings(view) {
+    const shortcutsToggle = view.querySelector("#shortcuts-toggle");
+    shortcutsToggle.checked = this.settings.shortcuts;
+    shortcutsToggle.addEventListener("change", () => {
+      this.settings.shortcuts = shortcutsToggle.checked;
+      this.grid.setBadges(this.settings.shortcuts);
+      this.#saveSettings();
+    });
+
+    this.packSelect.addEventListener("change", () => {
+      this.settings.pack = this.packSelect.value;
+      this.#saveSettings();
+      this.#loadPack(getPack(this.settings.pack));
+    });
+
+    const langSelect = view.querySelector("#lang-select");
+    langSelect.addEventListener("change", () => {
+      this.onLanguageChange?.(langSelect.value);
+    });
+  }
+
+  // ---------- audio ----------
+
+  async #loadPack(pack) {
+    this.pack = pack;
+    this.drums = null;
+    setMasterVolume(this.settings.volume);
+    this.loadingEl.classList.remove("hidden");
+    this.startBtn.disabled = true;
+    this.progressFill.style.width = "0%";
+    this.loadingCount.textContent = "";
+    const drums = createDrums({
+      machine: pack.machine,
+      onLoadProgress: ({ loaded, total }) => {
+        const pct = total ? (loaded / total) * 100 : 0;
+        this.progressFill.style.width = `${pct}%`;
+        this.loadingCount.textContent = t("samplesReady", loaded, total);
+        if (loaded > 0) this.startBtn.disabled = false;
+        if (loaded >= total) {
+          setTimeout(() => this.loadingEl.classList.add("hidden"), 400);
+        }
+      },
+    });
+    this.drums = drums;
+    // The ready promise resolves when the instrument json is in; samples keep
+    // streaming after that, so the overlay stays until the first sample lands.
+    await drums.load;
+    if (this.pack === pack) this.startBtn.disabled = false;
+  }
+
+  #hit(slotIndex) {
+    if (!this.drums) return;
+    unlockAudio();
+    markTouch();
+    const sample = this.pack.samples[slotIndex];
+    if (sample) this.drums.start({ note: sample, velocity: 100 });
+  }
+
+  destroy() {
+    this.grid?.destroy();
+    document.removeEventListener("pointerdown", this._onDocPointerDown);
+  }
+}

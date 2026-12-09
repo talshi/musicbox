@@ -172,15 +172,17 @@ export class PianoView {
     });
 
     this.sustainBtn.addEventListener("click", () => this.#setSustain(!this.sustain));
-    window.addEventListener("keydown", (e) => {
+    this._onSpaceDown = (e) => {
       if (e.code === "Space" && !e.repeat && !e.target.matches("input, select, textarea")) {
         e.preventDefault();
         this.#setSustain(true);
       }
-    });
-    window.addEventListener("keyup", (e) => {
+    };
+    this._onSpaceUp = (e) => {
       if (e.code === "Space") this.#setSustain(false);
-    });
+    };
+    window.addEventListener("keydown", this._onSpaceDown);
+    window.addEventListener("keyup", this._onSpaceUp);
 
     view.querySelector("#settings-btn").addEventListener("click", () => this.sheet.classList.add("open"));
     this.sheet.addEventListener("pointerdown", (e) => {
@@ -299,6 +301,13 @@ export class PianoView {
     const { baseLatencyMs, outputLatencyMs, touchToStartMs } = getLatencyInfo();
     this.latencyReadout.textContent =
       baseLatencyMs == null ? t("latencyNotMeasured") : t("latencyValue", baseLatencyMs, outputLatencyMs, touchToStartMs);
+  }
+
+  /** Remove window-level listeners when switching tabs. */
+  destroy() {
+    window.removeEventListener("keydown", this._onSpaceDown);
+    window.removeEventListener("keyup", this._onSpaceUp);
+    this.keyboard?.destroy();
   }
 
   /** Expose measured latency for status reports. */
