@@ -79,27 +79,78 @@ export class PdfImportDialog {
     q("#pdf-error").hidden = true;
     q("#pdf-drop").hidden = true;
     q("#pdf-progress").hidden = false;
-    try {
-      const data = new Uint8Array(await file.arrayBuffer());
-      this.doc = await pdfjs.getDocument({ data }).promise;
-      await this.#buildCatalog();
-      if (!this.overlay) return; // closed mid-scan
-      q("#pdf-progress").hidden = true;
-      if (!this.catalog.length) throw new Error("no songs found");
-      q("#pdf-picker").hidden = false;
-      q("#pdf-import-all").textContent = t("pdfImportAll", this.catalog.length);
-      q("#pdf-import-all").addEventListener("click", () => this.#importAll());
-      this.#renderCatalog("");
-      q("#pdf-search").focus();
-    } catch (err) {
-      console.warn("PDF import failed:", err);
-      if (!this.overlay) return;
+    const showError = (msg) => {
       q("#pdf-progress").hidden = true;
       q("#pdf-drop").hidden = false;
       const errEl = q("#pdf-error");
-      errEl.textContent = t("pdfError");
+      errEl.textContent = msg;
       errEl.hidden = false;
+    };
+    try {
+      const data = new Uint8Array(await file.arrayBuffer());
+      this.doc = await pdfjs.getDocument({ data }).promise;
+    } catch (err) {
+      console.warn("PDF open failed:", err);
+      if (!this.overlay) return;
+      showError(t(err?.name === "PasswordException" ? "pdfErrorPassword" : "pdfError"));
+      return;
     }
+    try {
+      this.sawText = false;
+      await this.#buildCatalog();
+      if (!this.overlay) return; // closed mid-scan
+      if (this.catalog.length) {
+        q("#pdf-progress").hidden = true;
+        q("#pdf-picker").hidden = false;
+        q("#pdf-import-all").textContent = t("pdfImportAll", this.catalog.length);
+        q("#pdf-import-all").addEventListener("click", () => this.#importAll());
+        this.#renderCatalog("");
+        q("#pdf-search").focus();
+        return;
+      }
+      // no catalog: say exactly why, or fall back to single-song import
+      if (!this.sawText) { showError(t("pdfErrorScanned")); return; }
+      if (this.doc.numPages <= 10) {
+        const merged = await this.#parseAllPages();
+        if (!this.overlay) return;
+        if (merged && merged.lines.length) { this.close(); this.onImport(merged); return; }
+      }
+      showError(t("pdfErrorStructure"));
+    } catch (err) {
+      console.warn("PDF import failed:", err);
+      if (!this.overlay) return;
+      showError(t("pdfError"));
+    }
+  }
+
+  // whole file is one song with no recognizable header: parse every page
+  // and merge into a single editor document
+  async #parseAllPages() {
+    const q = (s) => this.overlay?.querySelector(s);
+    const bar = q("#pdf-progress-bar");
+    const text = q("#pdf-progress-text");
+    const n = this.doc.numPages;
+    let merged = null;
+    for (let p = 1; p <= n; p++) {
+      if (!this.overlay) return null;
+      const page = await this.doc.getPage(p);
+      const tc = await page.getTextContent();
+      const pageW = page.getViewport({ scale: 1 }).width;
+      const r = parsePdfPage(tc.items, { pageW });
+      if (!r.lines.length && !r.unanchored.length) continue;
+      if (!merged) merged = r;
+      else {
+        merged.lines.push(...r.lines);
+        merged.unanchored.push(...r.unanchored);
+        merged.stats.anchored += r.stats.anchored;
+        merged.stats.unanchored += r.stats.unanchored;
+      }
+      const pct = Math.round((p / n) * 100);
+      if (bar) bar.style.width = `${pct}%`;
+      if (text) text.textContent = t("pdfScanning", pct);
+      await new Promise((r2) => setTimeout(r2));
+    }
+    return merged;
   }
 
   async #buildCatalog() {
@@ -112,17 +163,25 @@ export class PdfImportDialog {
       if (!this.overlay) return; // dialog closed
       const page = await this.doc.getPage(p);
       const tc = await page.getTextContent();
-      const header = pageHeader(tc.items);
-      if (header) {
-        const idx = header.indexOf(" - ");
-        this.catalog.push({
-          page: p,
-          pages: [p],
-          title: header.slice(0, idx).trim(),
-          artist: header.slice(idx + 3).trim(),
-        });
-      } else if (this.catalog.length) {
-        this.catalog[this.catalog.length - 1].pages.push(p); // continuation page
+      if (tc.items.length) this.sawText = true;
+      const pageW = page.getViewport({ scale: 1 }).width;
+      const { twoUp, headers, contentHalves } = pageHeader(tc.items, pageW);
+      if (!twoUp) {
+        if (headers.length) {
+          this.catalog.push({ page: p, pages: [{ p, half: null }], title: headers[0].title, artist: headers[0].artist });
+        } else if (this.catalog.length) {
+          this.catalog[this.catalog.length - 1].pages.push({ p, half: null }); // continuation page
+        }
+      } else {
+        // two book-pages side by side: left first, each half is a song start
+        // or a continuation of the previous song
+        for (let half = 0; half < 2; half++) {
+          const h = headers.find((x) => x.half === half);
+          if (h) this.catalog.push({ page: p, pages: [{ p, half }], title: h.title, artist: h.artist });
+          else if (contentHalves[half] && this.catalog.length) {
+            this.catalog[this.catalog.length - 1].pages.push({ p, half });
+          }
+        }
       }
       if (p % 20 === 0 || p === n) {
         const pct = Math.round((p / n) * 100);
@@ -172,10 +231,11 @@ export class PdfImportDialog {
       const entry = this.catalog[i];
       try {
         const lines = [];
-        for (const p of entry.pages) {
+        for (const { p, half } of entry.pages) {
           const page = await this.doc.getPage(p);
           const tc = await page.getTextContent();
-          lines.push(...parsePdfPage(tc.items).lines);
+          const pageW = page.getViewport({ scale: 1 }).width;
+          lines.push(...parsePdfPage(tc.items, { half, pageW }).lines);
         }
         const kept = lines.filter((l) => l.lyric.trim() !== "" || l.chords.length > 0);
         if (kept.length) {
@@ -205,10 +265,11 @@ export class PdfImportDialog {
     row.classList.add("busy");
     try {
       const merged = { title: entry.title, artist: entry.artist, lines: [], unanchored: [], stats: { anchored: 0, unanchored: 0 } };
-      for (const p of entry.pages) {
+      for (const { p, half } of entry.pages) {
         const page = await this.doc.getPage(p);
         const tc = await page.getTextContent();
-        const r = parsePdfPage(tc.items);
+        const pageW = page.getViewport({ scale: 1 }).width;
+        const r = parsePdfPage(tc.items, { half, pageW });
         merged.lines.push(...r.lines);
         merged.unanchored.push(...r.unanchored);
         merged.stats.anchored += r.stats.anchored;

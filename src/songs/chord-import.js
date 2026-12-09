@@ -12,7 +12,7 @@
 const BIDI = /[‎‏‪-‮⁦-⁩]/g;
 const HEB = /[\u0590-\u05FF]/;
 const CHORD = /^[A-G][#b]?(maj|min|m|dim|aug|sus|add|°|ø|no|\+)?\d{0,2}([/+]\d{1,2})*(\([#\d,b]+\))?(\/[A-G][#b]?)?$/;
-const LABEL = /^(פתיחה|סיום|מעבר|בית|פזמון|גשר)\s*:?/;
+const LABEL = /^(פתיחה|סיום|מעבר|בית|פזמון|גשר|intro|outro|verse|chorus|bridge|solo|interlude|instrumental|refrain|coda)\b\s*:?/i;
 
 export const normChord = (t) => t.replace(/^\d+x\(/i, "").replace(/[()]/g, "");
 export const isChordTok = (t) => CHORD.test(normChord(t));
@@ -20,10 +20,16 @@ const strip = (s) => s.replace(BIDI, "");
 
 // ---------- PDF track ----------
 
-function itemsToLines(items) {
+export function itemsToLines(items) {
   const its = items
     .filter((i) => i.str.trim())
-    .map((i) => ({ s: strip(i.str), x: i.transform[4], y: i.transform[5], w: i.width, h: i.height }));
+    .map((i) => ({
+      s: strip(i.str).replace(/[\u0000-\u0008\u000E-\u001F]/g, ""), // broken-font control junk
+      x: i.transform[4],
+      y: i.transform[5],
+      w: i.width,
+      h: i.height,
+    }));
   its.sort((a, b) => b.y - a.y);
   const lines = [];
   for (const it of its) {
@@ -32,13 +38,32 @@ function itemsToLines(items) {
     else lines.push({ y: it.y, items: [it] });
   }
   lines.sort((a, b) => b.y - a.y);
-  for (const l of lines) l.items.sort((a, b) => b.x - a.x);
+  // reading order within a line: RTL lines right-to-left, LTR left-to-right
+  for (const l of lines) {
+    const rtl = l.items.some((i) => HEB.test(i.s));
+    l.items.sort((a, b) => (rtl ? b.x - a.x : a.x - b.x));
+  }
   return lines;
+}
+
+// A scanned book page can hold two book-pages side by side (English books):
+// two item clusters split by a vertical gutter at the page midpoint.
+// Returns [leftItems, rightItems] or null when the page is not two-up.
+function pageHalves(its, pageW) {
+  if (its.some((i) => HEB.test(i.str))) return null;
+  const mid = pageW / 2;
+  const cx = its.map((i) => i.transform[4] + i.width / 2);
+  const left = cx.filter((x) => x < mid).length;
+  const right = cx.length - left;
+  if (left < 8 || right < 8) return null;
+  const gutter = cx.filter((x) => Math.abs(x - mid) < 12).length;
+  if (gutter / cx.length > 0.08) return null;
+  return [its.filter((i) => i.transform[4] + i.width / 2 < mid), its.filter((i) => i.transform[4] + i.width / 2 >= mid)];
 }
 
 // Item-level multi-column segmentation: valleys in the x-center histogram,
 // widest first, each cut needs real content on both sides (margins fail).
-function splitColumns(lines, pageW = 595) {
+export function splitColumns(lines, pageW = 595) {
   const items = lines.flatMap((l) => l.items);
   if (lines.length < 8) return { cols: [lines] };
   const BW = 5;
@@ -61,9 +86,12 @@ function splitColumns(lines, pageW = 595) {
     return r >= pool.length * 0.12 && l >= pool.length * 0.12;
   };
   const cuts = [];
+  // a real column gutter is never crossed by text items; 2+ straddlers veto the cut
+  const straddles = (cut, pool) => pool.filter((i) => i.x < cut - 2 && i.x + i.w > cut + 2).length >= 2;
   outer: for (const b1 of allRuns(Math.floor(pageW * 0.15 / BW), Math.floor(pageW * 0.85 / BW))) {
     const cut1 = ((b1[0] + b1[b1.length - 1] + 1) / 2) * BW;
     if (!bal(cut1, items)) continue;
+    if (straddles(cut1, items)) continue;
     cuts.push(cut1);
     for (const [lo, hi, pool] of [
       [Math.floor(pageW * 0.05 / BW), b1[0] - 1, items.filter((i) => i.x + i.w / 2 <= cut1)],
@@ -72,6 +100,7 @@ function splitColumns(lines, pageW = 595) {
       for (const b2 of allRuns(lo, hi)) {
         if (b2.length * BW < 30) continue; // real column gaps are wide
         const cut2 = ((b2[0] + b2[b2.length - 1] + 1) / 2) * BW;
+        if (straddles(cut2, pool)) continue;
         const r = pool.filter((i) => i.x + i.w / 2 > cut2).length;
         const l = pool.filter((i) => i.x + i.w / 2 <= cut2).length;
         if (r >= pool.length * 0.25 && l >= pool.length * 0.25 && !cuts.includes(cut2)) {
@@ -99,7 +128,8 @@ function splitColumns(lines, pageW = 595) {
     }
     for (const [c, its] of byCol) colLines[c].push({ y: l.y, items: its });
   }
-  colLines.reverse(); // RTL reading order: rightmost column first
+  // RTL reading order starts from the rightmost column, LTR from the left
+  if (items.some((i) => HEB.test(i.s))) colLines.reverse();
   return { cols: colLines };
 }
 
@@ -112,6 +142,17 @@ function tokStream(l) {
     const parts = it.s.split(/\s+/).filter(Boolean);
     if (!parts.length) continue;
     const pw = it.w / (it.s.replace(/\s+/g, "").length || 1);
+    if (!HEB.test(it.s)) {
+      // LTR item: tokens flow left to right from the item's left edge
+      let cursor = it.x;
+      for (const p of parts) {
+        const w = pw * p.length;
+        toks.push({ t: p, x0: cursor, x1: cursor + w, xc: cursor + w / 2 });
+        cursor += w;
+      }
+      prevLeft = null;
+      continue;
+    }
     let cursor = it.x + it.w;
     const gap = prevLeft === null ? 99 : prevLeft - (it.x + it.w);
     let first = true;
@@ -133,12 +174,14 @@ function tokStream(l) {
   return toks;
 }
 
-function classifyLine(l) {
+export function classifyLine(l) {
   const toks = tokStream(l);
   const t = toks.map((k) => k.t).join(" ");
   if (!t) return "empty";
-  if (/^עמוד\s*\d*$/.test(t) || toks.every((k) => /^[0-9]+$/.test(k.t) || k.t === "עמוד")) return "noise";
+  if (/^[\u0000-\u001F\u25E6\u2022\u00D7\s]+$/.test(t)) return "noise";
+  if (/^עמוד\s*\d*$/.test(t) || /^page\s*\d*$/i.test(t) || /^\d+\.$/.test(t) || toks.every((k) => /^[0-9]+$/.test(k.t) || k.t === "עמוד")) return "noise";
   if (/^(מילים|לחן|עיבוד|קליפ|ביצוע)/.test(t) && /:/.test(t) && t.length < 60) return "credits";
+  if (/^(words|lyrics|music|written|composed|arranged|arr)\b/i.test(t) && t.length < 80) return "credits";
   if (LABEL.test(t)) return "label";
   const chordN = toks.filter((k) => isChordTok(k.t)).length;
   const hasHeb = HEB.test(t);
@@ -149,7 +192,12 @@ function classifyLine(l) {
 }
 
 // One column -> { lyricLines: [{y, words:[{t,x0,x1,chords:[]}], xmin, xmax}], chords, sections }
-function parseColumn(lines) {
+export function parseColumn(lines, glyphs) {
+  // chord names sitting directly above diagram glyphs are diagram headings, not in-line chords
+  // diagram grids sit directly BELOW their chord-name label (up to ~20pt);
+  // a real chord line sits above its lyric, with any palette grid further up
+  const isDiagramChord = (k, y) =>
+    glyphs && glyphs.some((g) => g.y < y && y - g.y <= 20 && Math.abs(g.x - k.xc) < 30);
   const seq = lines.map((l) => ({ l, kind: classifyLine(l) })).filter((e) => e.kind !== "empty" && e.kind !== "noise");
   const words = [];
   const chords = [];
@@ -159,19 +207,20 @@ function parseColumn(lines) {
     const toks = tokStream(e.l);
     if (e.kind === "credits") return;
     if (e.kind === "label") {
-      const m = toks.map((k) => k.t).join(" ").match(/^((?:פתיחה|סיום|מעבר|בית|פזמון|גשר))\s*:?\s*(.*)$/);
+      const m = toks.map((k) => k.t).join(" ").match(/^((?:פתיחה|סיום|מעבר|בית|פזמון|גשר|intro|outro|verse|chorus|bridge|solo|interlude|instrumental|refrain|coda))\s*:?\s*(.*)$/i);
       lastLabel = { label: m[1], y: e.l.y };
-      for (const k of toks) if (isChordTok(k.t)) chords.push({ t: normChord(k.t), xc: k.xc, xr: k.x1, y: e.l.y });
+      for (const k of toks) if (isChordTok(k.t) && !isDiagramChord(k, e.l.y)) chords.push({ t: normChord(k.t), xl: k.x0, xc: k.xc, xr: k.x1, y: e.l.y });
       return;
     }
     if (e.kind === "chords") {
-      for (const k of toks) if (isChordTok(k.t)) chords.push({ t: normChord(k.t), xc: k.xc, xr: k.x1, y: e.l.y });
+      for (const k of toks) if (isChordTok(k.t) && !isDiagramChord(k, e.l.y)) chords.push({ t: normChord(k.t), xl: k.x0, xc: k.xc, xr: k.x1, y: e.l.y });
       return;
     }
     const wstart = words.length;
     for (const k of toks) {
+      if (words.length === wstart && /^\d+\.$/.test(k.t)) continue; // verse number "1." at line start
       if (isChordTok(k.t)) {
-        chords.push({ t: normChord(k.t), xc: k.xc, xr: k.x1, y: e.l.y }); // inline chord
+        if (!isDiagramChord(k, e.l.y)) chords.push({ t: normChord(k.t), xl: k.x0, xc: k.xc, xr: k.x1, y: e.l.y }); // inline chord
         continue;
       }
       words.push({ t: k.t, x0: k.x0, x1: k.x1, xc: k.xc, y: e.l.y, li });
@@ -191,6 +240,7 @@ function parseColumn(lines) {
     (hasBelow ? anchoredChords : orphan).push(c);
   }
   const sections = [];
+  const rtl = words.some((w) => HEB.test(w.t));
   if (orphan.length) {
     orphan.sort((a, b) => b.y - a.y);
     const minLy = lyricYs.length ? Math.min(...lyricYs) : -1e9;
@@ -200,9 +250,9 @@ function parseColumn(lines) {
       if (!run.length) return;
       let name;
       if (lastLabel && Math.abs(lastLabel.y - run[0].y) < 25) name = lastLabel.label;
-      else if (run[0].y > maxLy) name = "פתיחה";
-      else if (run[run.length - 1].y < minLy) name = "סיום";
-      else name = "מעבר";
+      else if (run[0].y > maxLy) name = rtl ? "פתיחה" : "Intro";
+      else if (run[run.length - 1].y < minLy) name = rtl ? "סיום" : "Outro";
+      else name = rtl ? "מעבר" : "Interlude";
       sections.push({ label: name, chords: run.map((c) => c.t), y: run[0].y });
       run = [];
     };
@@ -235,7 +285,8 @@ function parseColumn(lines) {
       const ll = lyricLines[bestLine];
       for (let wi = ll.wstart; wi < ll.wend; wi++) {
         const w = words[wi];
-        const d = Math.abs(c.xr - w.x1) + Math.abs(c.xc - w.xc) * 0.15;
+        // RTL pages anchor to the word's right edge; LTR pages to its left edge
+        const d = (rtl ? Math.abs(c.xr - w.x1) : Math.abs(c.xl - w.x0)) + Math.abs(c.xc - w.xc) * 0.15;
         if (d < bd) { bd = d; best = wi; }
       }
     }
@@ -291,44 +342,123 @@ function dedupeCols(results) {
 }
 
 /** Extract the catalog title ("שיר - מבצע") from a page's raw text items. */
-export function pageHeader(items) {
-  const its = items.filter((i) => i.str.trim());
+// One header candidate from an item set: "title - artist" on the top line,
+// or (English books) the title alone on top with the artist just below.
+function headerFromItems(its) {
   if (!its.length) return null;
   const maxY = Math.max(...its.map((i) => i.transform[5]));
   const top = its
     .filter((i) => maxY - i.transform[5] < 4)
     .sort((a, b) => b.transform[4] - a.transform[4])
     .map((i) => strip(i.str).trim())
-    .filter(Boolean);
+    .filter((x) => x && !/^\d+$/.test(x));
   const t = top.join(" ").replace(/\s+/g, " ").trim();
-  // table-of-contents pages have the same "title - artist" shape but carry
-  // dot leaders and a page number — never let them into the catalog
+  // table-of-contents pages carry dot leaders and a page number — never a song
   if (/\.{4,}/.test(t)) return null;
-  return t.includes(" - ") ? t : null;
+  if (t.includes(" - ")) {
+    const idx = t.indexOf(" - ");
+    return { title: t.slice(0, idx).trim(), artist: t.slice(idx + 3).trim() };
+  }
+  // English: title alone on the top line, artist on the line below
+  if (!t || !/[A-Za-z]{2,}/.test(t) || HEB.test(t)) return null;
+  if (top.every((x) => x.split(/\s+/).every((p) => isChordTok(p)))) return null; // a chord row is not a title
+  if (/index|contents|תוכן/i.test(t)) return null;
+  if (!its.some((i) => i.str.split(/\s+/).some((p) => isChordTok(p)))) return null;
+  const next = its
+    .filter((i) => {
+      const dy = maxY - i.transform[5];
+      return dy >= 5 && dy < 15;
+    })
+    .sort((a, b) => a.transform[4] - b.transform[4])
+    .map((i) => strip(i.str).trim())
+    .filter((x) => x && !/^\d+$/.test(x));
+  const artist = next.join(" ").replace(/\s+/g, " ").trim();
+  if (!artist || !/[A-Za-z]{2,}/.test(artist)) return null;
+  // a real header is followed by at most one text line (an album name) before
+  // the diagram/chord block; a continuation half starts a dense lyric block
+  const artistY = Math.max(...its.filter((i) => maxY - i.transform[5] >= 5 && maxY - i.transform[5] < 15).map((i) => i.transform[5]));
+  const denseYs = new Set(
+    its
+      .filter((i) => {
+        const dy = artistY - i.transform[5];
+        return dy > 2 && dy < 30 && /[A-Za-z]{2,}/.test(i.str) && !i.str.split(/\s+/).every((p) => isChordTok(p));
+      })
+      .map((i) => Math.round(i.transform[5] / 4)) // bucket items into lines
+  );
+  if (denseYs.size > 1) return null;
+  return { title: t, artist };
+}
+
+/**
+ * Page-level song headers for the catalog scan.
+ * Returns { twoUp, headers: [{ title, artist, half }], contentHalves }.
+ * half is null for a full-width page, 0/1 for the left/right book-page of a
+ * two-up scanned page; contentHalves says which halves hold any items.
+ */
+export function pageHeader(items, pageW = 595) {
+  const its = items.filter((i) => i.str.trim());
+  if (!its.length) return { twoUp: false, headers: [], contentHalves: [false, false] };
+  const halves = pageHalves(its, pageW);
+  if (!halves) {
+    const h = headerFromItems(its);
+    return { twoUp: false, headers: h ? [{ ...h, half: null }] : [], contentHalves: [true, false] };
+  }
+  const headers = [];
+  for (let half = 0; half < 2; half++) {
+    const h = headerFromItems(halves[half]);
+    if (h) headers.push({ ...h, half });
+  }
+  return { twoUp: true, headers, contentHalves: [halves[0].length > 0, halves[1].length > 0] };
 }
 
 /**
  * Parse one song page's raw pdf.js text items into the editor model.
  * Returns { title, artist, lines, unanchored, stats }.
  */
-export function parsePdfPage(items) {
+function tokHasChord(l) {
+  return l.items.some((i) => i.s.split(/\s+/).some((p) => isChordTok(p)));
+}
+
+export function parsePdfPage(items, opts = {}) {
+  const { half = null, pageW = 595 } = opts;
+  if (half !== null) {
+    const mid = pageW / 2;
+    items = items.filter((i) => (i.transform[4] + i.width / 2 < mid) === (half === 0));
+  }
+  // diagram finger glyphs (◦ • ×), page level
+  const glyphs = items
+    .filter((i) => /[\u25E6\u2022\u00D7]/.test(i.str))
+    .map((i) => ({ x: i.transform[4], y: i.transform[5] }));
+  const pageHasHeb = items.some((i) => HEB.test(i.str));
   let lines = itemsToLines(items);
   // page-level header: title + credits live above the columns
   let title = null;
-  let headerBudget = 4;
+  let artist2 = null;
+  let headerBudget = 6;
+  let seenChordLine = false;
   const body = [];
   for (const l of lines) {
     const t = l.items.map((i) => i.s.trim()).filter(Boolean).join(" ");
+    if (tokHasChord(l)) seenChordLine = true; // a header never sits below a chord line
     if (headerBudget > 0) {
       headerBudget--;
       if (!title && / - /.test(t)) { title = t; continue; }
       if (/^(מילים|לחן|עיבוד|קליפ|ביצוע)/.test(t) && /:/.test(t) && t.length < 80) continue;
-      if (/^עמוד\s*\d*$/.test(t)) continue;
+      if (/^עמוד\s*\d*$/.test(t) || /^\d+$/.test(t)) continue;
+      if (/^(words|lyrics|music|written|composed|arranged|arr)\b/i.test(t) && t.length < 80) continue;
+      // English two-line header: title alone on the top text line, artist below it
+      if (!pageHasHeb && !seenChordLine) {
+        const cand = t.replace(/^\d+\s+|\s+\d+$/g, "").trim(); // book page number at the edge
+        if (/[A-Za-z]{2,}/.test(cand) && !/^\d+\./.test(cand) && !tokHasChord(l)) {
+          if (!title) { title = cand; continue; }
+          if (!artist2) { artist2 = cand; continue; }
+        }
+      }
     }
     body.push(l);
   }
   const { cols } = splitColumns(body);
-  let results = cols.map((c) => parseColumn(c));
+  let results = cols.map((c) => parseColumn(c, glyphs));
   results = dedupeCols(results);
 
   const outLines = [];
@@ -355,7 +485,7 @@ export function parsePdfPage(items) {
   }
   blocks.sort((a, b) => b.y - a.y);
 
-  let artist = "";
+  let artist = artist2 ?? "";
   let songTitle = title ?? "";
   if (songTitle.includes(" - ")) {
     const idx = songTitle.indexOf(" - ");
