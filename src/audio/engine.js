@@ -104,16 +104,26 @@ export function setReverbMix(piano, mix01) {
  * Both share the CacheStorage cache; drums.start({ note: "<sample name>" })
  * plays a pad.
  */
-export async function createDrums({ pack, onLoadProgress } = {}) {
-  const ctx = getContext();
+export async function createDrums({
+  pack,
+  onLoadProgress,
+  context,
+  destination,
+  scheduler,
+} = {}) {
+  // Tests inject an OfflineAudioContext (+ destination + immediate
+  // scheduler) so the harness exercises this exact function — the same
+  // wiring the app plays through — instead of re-assembling its own.
+  const ctx = context ?? getContext();
   const instrument = pack.local
     ? localPackInstrument(pack)
     : await fetchMachineInstrument(pack.machine);
   return DrumMachine(ctx, {
     instrument,
-    destination: masterGain,
+    destination: destination ?? (context ? undefined : masterGain),
     storage: CacheStorage(),
     onStart: onNoteStart,
     onLoadProgress,
+    scheduler,
   });
 }

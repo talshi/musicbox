@@ -19,9 +19,10 @@ const instrumentCache = new Map();
 // samples/<pack>/ (slot name = file name, ogg + m4a per slot). Built into
 // the same instrument shape smplr's DrumMachine uses for its drum machines,
 // so loading, CacheStorage caching and playback behave exactly like the
-// streamed machines. `baseHref` lets the offline audio-check harness resolve
-// the samples relative to the site root instead of its own /tests/ URL.
-export function localPackInstrument(pack, baseHref = location.href) {
+// streamed machines. The default base resolves from this module's own URL,
+// so samples load from the site root no matter which page (app, /tests/
+// harness) asked for the instrument.
+export function localPackInstrument(pack, baseHref = new URL("../../", import.meta.url).href) {
   const nameToSampleName = {};
   const sampleGroupVariations = {};
   for (const name of pack.samples) {
