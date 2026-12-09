@@ -26,6 +26,19 @@
     const out = document.getElementById("out");
     const lines = [];
 
+    // smplr's default scheduler dispatches future notes from a wall-clock
+    // setInterval, which never catches up inside an OfflineAudioContext
+    // (rendering outruns real time), so notes past the 200ms lookahead would
+    // never fire. Dispatching immediately lets Web Audio itself schedule the
+    // note at its future `time`, which offline rendering honors.
+    const immediateScheduler = {
+      schedule: (event, callback) => {
+        callback(event);
+        return () => {};
+      },
+      stop: () => {},
+    };
+
     function windowRms(data, sampleRate, startSec, endSec) {
       const a = Math.floor(startSec * sampleRate);
       const b = Math.min(data.length, Math.floor(endSec * sampleRate));
@@ -45,6 +58,7 @@
         instrument,
         destination: ctx.destination,
         storage: CacheStorage(),
+        scheduler: immediateScheduler,
       });
       await drums.load;
       pack.samples.forEach((note, i) =>
