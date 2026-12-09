@@ -1,25 +1,42 @@
-// MusicBox — songs view: a static songbook, Tab4U style. A song list opens a
-// song screen: chords sit above the exact lyric characters where they change,
-// placed by measured text width (works for RTL Hebrew and LTR English in any
-// font). Transpose shifts every chord; font size scales the sheet. Both
-// persist per song in localStorage.
+// MusicBox — songs view: a static songbook (Tab4U style) plus a personal
+// editor. Built-in songs are public domain only; personal songs are pasted
+// by the user and stored on his device (localStorage), never in the repo.
+//
+// Editor model per lyric line: { lyric, chords: [{pos, chord}] } — chords
+// anchored to character indexes. The textarea edits clean lyric text; the
+// live preview below renders the real sheet with clickable words, and
+// clicking a word attaches/edits/removes the chord above it. Text edits keep
+// anchors by index (clamped to the new line length). On save, lines are
+// serialized back to the "[Am]word" marker form the renderer parses.
 
-import { t, getLanguage } from "../i18n.js";
+import { t } from "../i18n.js";
 import { ICONS } from "../ui/icons.js";
 import { SONGS } from "./songs-data.js";
+import { POPULAR_TITLES } from "./popular-titles.js";
+import { loadCustomSongs, saveCustomSong, deleteCustomSong } from "./custom-songs.js";
 import { parseLine, transposeLine } from "./chords.js";
 
 const STATE_KEY = "musicbox:songs-state";
 const FONT_SIZES = [13, 14, 15, 16, 18, 20, 22, 25];
 
-// One shared canvas for text measurement.
 const measurer = document.createElement("canvas").getContext("2d");
+
+/** Serialize {lyric, chords} back to "[Am]word [G]word" marker form. */
+function serializeLine({ lyric, chords }) {
+  let out = lyric;
+  for (const { pos, chord } of [...chords].sort((a, b) => b.pos - a.pos)) {
+    out = out.slice(0, pos) + `[${chord}]` + out.slice(pos);
+  }
+  return out;
+}
 
 export class SongsView {
   constructor(container) {
     this.container = container;
     this.state = this.#loadState();
-    this.song = null; // null = list screen
+    this.screen = "list"; // list | sheet | editor
+    this.song = null;
+    this.editor = null; // {songId, lines:[{lyric,chords}], dir}
     this.#build();
   }
 
@@ -35,6 +52,10 @@ export class SongsView {
     localStorage.setItem(STATE_KEY, JSON.stringify(this.state));
   }
 
+  #allSongs() {
+    return [...loadCustomSongs(), ...SONGS];
+  }
+
   #build() {
     this.container.innerHTML = "";
     const view = document.createElement("section");
@@ -43,6 +64,7 @@ export class SongsView {
       <div class="piano-toolbar">
         <button class="icon-btn" id="back-btn" hidden>${ICONS.back}</button>
         <div class="spacer"></div>
+        <button class="chip-btn" id="add-song-btn"></button>
         <div class="song-controls" id="song-controls" hidden>
           <button class="icon-btn" id="font-down" data-tooltip="">A−</button>
           <button class="icon-btn" id="font-up" data-tooltip="">A+</button>
@@ -57,20 +79,55 @@ export class SongsView {
         <div class="song-artist" id="song-artist"></div>
         <div class="song-body" id="song-body"></div>
       </div>
+      <div class="song-editor" id="song-editor" hidden>
+        <div class="editor-row">
+          <input type="text" id="ed-title" class="editor-input" />
+          <input type="text" id="ed-artist" class="editor-input" />
+          <select id="ed-dir" class="editor-input">
+            <option value="he">עברית</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+        <div class="editor-hint" id="ed-hint"></div>
+        <textarea id="ed-lyrics" rows="6" spellcheck="false"></textarea>
+        <div class="editor-preview" id="ed-preview"></div>
+        <div class="editor-actions">
+          <button class="primary-btn" id="ed-save"></button>
+        </div>
+      </div>
+      <div class="chord-pop" id="chord-pop" hidden>
+        <input type="text" id="chord-input" autocomplete="off" autocapitalize="none" spellcheck="false" />
+        <button class="chip-btn" id="chord-apply">✓</button>
+        <button class="chip-btn" id="chord-remove">✕</button>
+      </div>
     `;
     this.container.appendChild(view);
 
     this.backBtn = view.querySelector("#back-btn");
     this.controls = view.querySelector("#song-controls");
+    this.addBtn = view.querySelector("#add-song-btn");
     this.listEl = view.querySelector("#song-list");
     this.sheetEl = view.querySelector("#song-sheet");
+    this.editorEl = view.querySelector("#song-editor");
     this.transposeVal = view.querySelector("#transpose-val");
+    this.chordPop = view.querySelector("#chord-pop");
+    this.chordInput = view.querySelector("#chord-input");
 
     this.backBtn.addEventListener("click", () => this.#showList());
+    this.addBtn.addEventListener("click", () => this.#showEditor());
     view.querySelector("#font-down").addEventListener("click", () => this.#setFontStep(this.state.fontStep - 1));
     view.querySelector("#font-up").addEventListener("click", () => this.#setFontStep(this.state.fontStep + 1));
     view.querySelector("#transpose-down").addEventListener("click", () => this.#transposeBy(-1));
     view.querySelector("#transpose-up").addEventListener("click", () => this.#transposeBy(1));
+
+    view.querySelector("#ed-lyrics").addEventListener("input", (e) => this.#onLyricsInput(e.target.value));
+    view.querySelector("#ed-save").addEventListener("click", () => this.#saveEditor());
+    view.querySelector("#chord-apply").addEventListener("click", () => this.#applyChord());
+    view.querySelector("#chord-remove").addEventListener("click", () => this.#removeChord());
+    this.chordInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") this.#applyChord();
+      if (e.key === "Escape") this.#closeChordPop();
+    });
 
     this.applyStrings();
     this.#renderList();
@@ -78,50 +135,123 @@ export class SongsView {
 
   applyStrings() {
     this.backBtn.dataset.tooltip = t("songsBack");
+    this.addBtn.textContent = t("songsAdd");
     this.container.querySelector("#font-down").dataset.tooltip = t("songsFontDown");
     this.container.querySelector("#font-up").dataset.tooltip = t("songsFontUp");
-    if (!this.song) this.#renderList();
-    else this.#renderSheet();
+    this.container.querySelector("#ed-title").placeholder = t("editorTitle");
+    this.container.querySelector("#ed-artist").placeholder = t("editorArtist");
+    this.container.querySelector("#ed-hint").textContent = t("editorHint");
+    this.container.querySelector("#ed-lyrics").placeholder = t("editorLyricsHint");
+    this.container.querySelector("#ed-save").textContent = t("editorSave");
+    this.chordInput.placeholder = t("editorChordPlaceholder");
+    if (this.screen === "list") this.#renderList();
+    else if (this.screen === "sheet") this.#renderSheet();
+  }
+
+  // ---------- screens ----------
+
+  #setScreen(name) {
+    this.screen = name;
+    this.listEl.hidden = name !== "list";
+    this.sheetEl.hidden = name !== "sheet";
+    this.editorEl.hidden = name !== "editor";
+    this.backBtn.hidden = name === "list";
+    this.controls.hidden = name !== "sheet";
+    this.addBtn.hidden = name !== "list";
+    this.#closeChordPop();
   }
 
   // ---------- list ----------
 
   #renderList() {
     this.listEl.innerHTML = "";
+    const custom = loadCustomSongs();
+
+    if (custom.length > 0) {
+      this.listEl.appendChild(this.#sectionHeader(t("songsPersonal")));
+      const grid = this.#grid();
+      for (const song of custom) {
+        const card = document.createElement("div");
+        card.className = "song-card";
+        card.dir = song.lang === "he" ? "rtl" : "ltr";
+        card.innerHTML = `
+          <span class="song-card-title">${escapeHtml(song.title)} <span class="song-tag">${t("songsPersonalTag")}</span></span>
+          <span class="song-card-artist">${escapeHtml(song.artist ?? "")}</span>
+          <span class="song-card-actions">
+            <button class="chip-btn" data-act="edit">${t("editorEdit")}</button>
+            <button class="chip-btn" data-act="delete">${t("editorDelete")}</button>
+          </span>`;
+        card.addEventListener("click", (e) => {
+          const act = e.target.closest("[data-act]")?.dataset.act;
+          if (act === "edit") this.#showEditor(song);
+          else if (act === "delete") {
+            if (confirm(t("editorConfirmDelete", song.title))) {
+              deleteCustomSong(song.id);
+              this.#renderList();
+            }
+          } else this.#showSong(song);
+        });
+        grid.appendChild(card);
+      }
+      this.listEl.appendChild(grid);
+    }
+
+    this.listEl.appendChild(this.#sectionHeader(t("songsBuiltIn")));
+    const grid = this.#grid();
     for (const song of SONGS) {
       const card = document.createElement("button");
       card.className = "song-card";
       card.dir = song.lang === "he" ? "rtl" : "ltr";
       card.innerHTML = `<span class="song-card-title">${song.title}</span><span class="song-card-artist">${song.artist}</span>`;
       card.addEventListener("click", () => this.#showSong(song));
-      this.listEl.appendChild(card);
+      grid.appendChild(card);
     }
+    this.listEl.appendChild(grid);
+
+    this.listEl.appendChild(this.#sectionHeader(t("songsPopular"), t("songsPopularHint")));
+    const pop = this.#grid();
+    for (const item of POPULAR_TITLES) {
+      const card = document.createElement("button");
+      card.className = "song-card song-card-popular";
+      card.dir = item.lang === "he" ? "rtl" : "ltr";
+      card.innerHTML = `<span class="song-card-title">${item.title}</span><span class="song-card-artist">${item.artist}</span>`;
+      card.addEventListener("click", () => this.#showEditor(null, item));
+      pop.appendChild(card);
+    }
+    this.listEl.appendChild(pop);
   }
 
-  // ---------- song ----------
+  #sectionHeader(text, hint = null) {
+    const h = document.createElement("div");
+    h.className = "song-list-header";
+    h.innerHTML = hint ? `<span>${text}</span><span class="song-list-hint">${hint}</span>` : `<span>${text}</span>`;
+    return h;
+  }
+
+  #grid() {
+    const g = document.createElement("div");
+    g.className = "song-grid";
+    return g;
+  }
+
+  // ---------- sheet ----------
 
   #showSong(song) {
     this.song = song;
-    this.listEl.hidden = true;
-    this.sheetEl.hidden = false;
-    this.backBtn.hidden = false;
-    this.controls.hidden = false;
+    this.#setScreen("sheet");
     this.#renderSheet();
   }
 
   #showList() {
     this.song = null;
-    this.sheetEl.hidden = true;
-    this.listEl.hidden = false;
-    this.backBtn.hidden = true;
-    this.controls.hidden = true;
+    this.editor = null;
+    this.#setScreen("list");
     this.#renderList();
   }
 
   #transposeBy(delta) {
     const id = this.song.id;
-    const next = (this.state.transposes[id] ?? 0) + delta;
-    this.state.transposes[id] = next;
+    this.state.transposes[id] = (this.state.transposes[id] ?? 0) + delta;
     this.#saveState();
     this.#renderSheet();
   }
@@ -165,29 +295,170 @@ export class SongsView {
   // them — no monospace or bidi assumptions.
   #renderLine(rawLine, fontSize) {
     const { lyric, chords } = parseLine(rawLine);
-    const line = document.createElement("div");
-    line.className = "song-line";
-    const chordsRow = document.createElement("div");
-    chordsRow.className = "song-chords-row";
-    const lyricsRow = document.createElement("div");
-    lyricsRow.className = "song-lyrics-row";
-    lyricsRow.textContent = lyric;
-    line.appendChild(chordsRow);
-    line.appendChild(lyricsRow);
+    return renderSheetLine(lyric, chords, fontSize);
+  }
 
-    // lyricsRow is still detached, so its computed style is empty; the
-    // sheet inherits the app font, so measure with that at this size.
-    measurer.font = `${fontSize}px ${getComputedStyle(document.body).fontFamily}`;
-    for (const { pos, chord } of chords) {
-      const w = measurer.measureText(lyric.slice(0, pos)).width;
-      const span = document.createElement("span");
-      span.className = "song-chord";
-      span.textContent = chord;
-      span.style.insetInlineStart = `${w}px`;
-      chordsRow.appendChild(span);
+  // ---------- editor ----------
+
+  #showEditor(song = null, prefill = null) {
+    const lines = song
+      ? song.sections[0].lines.map((raw) => parseLine(raw))
+      : [{ lyric: "", chords: [] }];
+    this.editor = {
+      songId: song?.id ?? null,
+      lines,
+    };
+    this.#setScreen("editor");
+    const q = (s) => this.container.querySelector(s);
+    q("#ed-title").value = song?.title ?? prefill?.title ?? "";
+    q("#ed-artist").value = song?.artist ?? prefill?.artist ?? "";
+    q("#ed-dir").value = song?.lang ?? prefill?.lang ?? (getDirGuess(lines));
+    q("#ed-lyrics").value = lines.map((l) => l.lyric).join("\n");
+    this.#renderPreview();
+  }
+
+  #onLyricsInput(text) {
+    const old = this.editor.lines;
+    const texts = text.split("\n");
+    this.editor.lines = texts.map((lyric, i) => {
+      const prev = old[i];
+      if (prev && prev.lyric === lyric) return prev;
+      // Keep anchors that still land inside the edited line.
+      const chords = (prev?.lyric === lyric ? prev.chords : prev?.chords ?? [])
+        .filter((c) => c.pos <= lyric.length);
+      return { lyric, chords };
+    });
+    this.#renderPreview();
+  }
+
+  #renderPreview() {
+    const preview = this.container.querySelector("#ed-preview");
+    const dir = this.container.querySelector("#ed-dir").value;
+    preview.innerHTML = "";
+    preview.dir = dir === "he" ? "rtl" : "ltr";
+    const fontSize = FONT_SIZES[this.state.fontStep];
+    preview.style.fontSize = `${fontSize}px`;
+    this.editor.lines.forEach((line, lineIdx) => {
+      const el = renderSheetLine(line.lyric, line.chords, fontSize, {
+        onWordClick: (pos) => this.#openChordPop(lineIdx, pos),
+      });
+      preview.appendChild(el);
+    });
+  }
+
+  #openChordPop(lineIdx, pos) {
+    this.chordTarget = { lineIdx, pos };
+    const existing = this.editor.lines[lineIdx].chords.find((c) => c.pos === pos);
+    this.chordInput.value = existing?.chord ?? "";
+    this.chordPop.hidden = false;
+    this.container.querySelector("#chord-remove").disabled = !existing;
+    this.chordInput.focus();
+  }
+
+  #closeChordPop() {
+    this.chordPop.hidden = true;
+    this.chordTarget = null;
+  }
+
+  #applyChord() {
+    const chord = this.chordInput.value.trim();
+    if (!chord || !this.chordTarget) return;
+    const { lineIdx, pos } = this.chordTarget;
+    const chords = this.editor.lines[lineIdx].chords;
+    const existing = chords.find((c) => c.pos === pos);
+    if (existing) existing.chord = chord;
+    else chords.push({ pos, chord });
+    this.#closeChordPop();
+    this.#renderPreview();
+  }
+
+  #removeChord() {
+    if (!this.chordTarget) return;
+    const { lineIdx, pos } = this.chordTarget;
+    const line = this.editor.lines[lineIdx];
+    line.chords = line.chords.filter((c) => c.pos !== pos);
+    this.#closeChordPop();
+    this.#renderPreview();
+  }
+
+  #saveEditor() {
+    const q = (s) => this.container.querySelector(s);
+    const title = q("#ed-title").value.trim();
+    if (!title) {
+      q("#ed-title").focus();
+      return;
     }
-    return line;
+    const lines = this.editor.lines
+      .filter((l) => l.lyric.trim() !== "" || l.chords.length > 0)
+      .map(serializeLine);
+    if (lines.length === 0) return;
+    const song = {
+      id: this.editor.songId ?? `custom-${Date.now()}`,
+      lang: q("#ed-dir").value,
+      title,
+      artist: q("#ed-artist").value.trim() || t("songsPersonalTag"),
+      sections: [{ lines }],
+    };
+    saveCustomSong(song);
+    this.#showSong(song);
   }
 
   destroy() {}
+}
+
+// ---------- shared line rendering ----------
+
+/**
+ * Render one lyric line with its chords above it. With opts.onWordClick the
+ * words become clickable (editor preview) and report their char index.
+ */
+function renderSheetLine(lyric, chords, fontSize, opts = {}) {
+  const line = document.createElement("div");
+  line.className = "song-line";
+  const chordsRow = document.createElement("div");
+  chordsRow.className = "song-chords-row";
+  const lyricsRow = document.createElement("div");
+  lyricsRow.className = "song-lyrics-row";
+
+  measurer.font = `${fontSize}px ${getComputedStyle(document.body).fontFamily}`;
+  for (const { pos, chord } of chords) {
+    const w = measurer.measureText(lyric.slice(0, pos)).width;
+    const span = document.createElement("span");
+    span.className = "song-chord";
+    span.textContent = chord;
+    span.style.insetInlineStart = `${w}px`;
+    chordsRow.appendChild(span);
+  }
+
+  if (opts.onWordClick) {
+    // Wrap each word in a span that reports its start index.
+    const re = /\S+/g;
+    let m;
+    let last = 0;
+    while ((m = re.exec(lyric))) {
+      if (m.index > last) lyricsRow.appendChild(document.createTextNode(lyric.slice(last, m.index)));
+      const w = document.createElement("span");
+      w.className = "song-word";
+      w.textContent = m[0];
+      w.addEventListener("click", () => opts.onWordClick(m.index));
+      lyricsRow.appendChild(w);
+      last = m.index + m[0].length;
+    }
+    if (last < lyric.length) lyricsRow.appendChild(document.createTextNode(lyric.slice(last)));
+  } else {
+    lyricsRow.textContent = lyric;
+  }
+
+  line.appendChild(chordsRow);
+  line.appendChild(lyricsRow);
+  return line;
+}
+
+function getDirGuess(lines) {
+  const text = lines.map((l) => l.lyric).join("");
+  return /[\u0590-\u05FF]/.test(text) ? "he" : "en";
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 }

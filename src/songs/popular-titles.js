@@ -1,0 +1,40 @@
+// MusicBox — popular song TITLES only (in the spirit of Tab4U's most-viewed
+// and Ultimate Guitar's top 100). No lyrics, no chords, no links: tapping a
+// title opens the personal editor with the name pre-filled, and the user
+// pastes the sheet himself into his own local library.
+
+export const POPULAR_TITLES = [
+  { title: "ירח", artist: "שלמה ארצי", lang: "he" },
+  { title: "את לי לילה", artist: "שלמה ארצי", lang: "he" },
+  { title: "את ואני", artist: "אריק איינשטיין", lang: "he" },
+  { title: "עוף גוזל", artist: "אריק איינשטיין", lang: "he" },
+  { title: "מה שאתה רוצה", artist: "עברי לידר", lang: "he" },
+  { title: "היא רק רוצה לרקוד", artist: "עדן בן זקן", lang: "he" },
+  { title: "שלג צחור", artist: "אייל גולן", lang: "he" },
+  { title: "נגעת לי בלב", artist: "אייל גולן", lang: "he" },
+  { title: "זמן קטן", artist: "אמיר דדון", lang: "he" },
+  { title: "אהובתי", artist: "שלום חנוך", lang: "he" },
+  { title: "מחכים לפני השלום", artist: "שלום חנוך", lang: "he" },
+  { title: "תל אביב", artist: "עומר אדם", lang: "he" },
+  { title: "שניים בלילה", artist: "אושר כהן", lang: "he" },
+  { title: "חורף 73", artist: "רמי פורטיס", lang: "he" },
+  { title: "לילה של ירח", artist: "יהודית רביץ", lang: "he" },
+  { title: "Wonderwall", artist: "Oasis", lang: "en" },
+  { title: "Hallelujah", artist: "Leonard Cohen", lang: "en" },
+  { title: "Let It Be", artist: "The Beatles", lang: "en" },
+  { title: "Hey Jude", artist: "The Beatles", lang: "en" },
+  { title: "Yesterday", artist: "The Beatles", lang: "en" },
+  { title: "Imagine", artist: "John Lennon", lang: "en" },
+  { title: "Hotel California", artist: "Eagles", lang: "en" },
+  { title: "Wish You Were Here", artist: "Pink Floyd", lang: "en" },
+  { title: "Knockin' on Heaven's Door", artist: "Bob Dylan", lang: "en" },
+  { title: "Blowin' in the Wind", artist: "Bob Dylan", lang: "en" },
+  { title: "Stand By Me", artist: "Ben E. King", lang: "en" },
+  { title: "Country Roads", artist: "John Denver", lang: "en" },
+  { title: "Perfect", artist: "Ed Sheeran", lang: "en" },
+  { title: "Someone Like You", artist: "Adele", lang: "en" },
+  { title: "Zombie", artist: "The Cranberries", lang: "en" },
+  { title: "Creep", artist: "Radiohead", lang: "en" },
+  { title: "Nothing Else Matters", artist: "Metallica", lang: "en" },
+  { title: "Tears in Heaven", artist: "Eric Clapton", lang: "en" },
+];
