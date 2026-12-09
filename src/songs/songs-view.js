@@ -437,10 +437,11 @@ function renderSheetLine(lyric, chords, fontSize, opts = {}) {
     let last = 0;
     while ((m = re.exec(lyric))) {
       if (m.index > last) lyricsRow.appendChild(document.createTextNode(lyric.slice(last, m.index)));
+      const wordStart = m.index; // capture: m is null once the loop ends
       const w = document.createElement("span");
       w.className = "song-word";
       w.textContent = m[0];
-      w.addEventListener("click", () => opts.onWordClick(m.index));
+      w.addEventListener("click", () => opts.onWordClick(wordStart));
       lyricsRow.appendChild(w);
       last = m.index + m[0].length;
     }
