@@ -1127,3 +1127,10 @@ body {
 .song-lyrics-row {
   white-space: pre-wrap;
 }
+
+/* author display rules beat the UA [hidden] rule; restore hiding */
+.song-list[hidden],
+.song-sheet[hidden],
+.song-controls[hidden] {
+  display: none;
+}
