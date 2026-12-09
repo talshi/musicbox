@@ -14,11 +14,13 @@ touch-first, free to host, no build step.
   concert-hall reverb, pinch-to-zoom + drag minimap, computer-keyboard input.
 - **Pads (v2):** a generic 4x4 pad grid. Each pad is a named sample slot —
   the grid itself is instrument-agnostic, so any sound pack can load into it.
-  Ships with drum-machine packs in the classic naming style (Electronic =
-  TR-808 default, Studio = LM-2, Dance = Casio-RZ1, Rock = MFB-512) via
-  smplr's DrumMachine, with computer-keyboard play and badges. Pads carry
-  per-instrument colors (Settings toggle) defined on the semantic slots, so
-  families keep their hues across packs; kit themes can override them.
+  Ships with five packs in the classic naming style: Electronic (TR-808,
+  the default) and Dance (Casio-RZ1) stream from smplr's drum machines;
+  Studio, Rock and Jazz play real acoustic kit one-shots vendored in the
+  repo (see Sample credits below). Acoustic kits have no clap/clave/conga/
+  shaker, so those pads keep their 808 sounds. Pads carry per-instrument
+  colors (Settings toggle) defined on the semantic slots, so families keep
+  their hues across packs; kit themes can override them.
 - **Later:** a visual drum-kit UI (Real Drum style) layered on the same packs,
   kit themes, chord mode, recording + looper, synth, MIDI input,
   metronome / tuner / rhythm coach, two-player mode, learning missions with
@@ -37,6 +39,26 @@ python3 -m http.server 8000
 > Sample caching (CacheStorage) only activates on `https` or `localhost`.
 > Opening `index.html` directly as a `file://` URL will not work — browsers
 > block ES modules there. Use the server command above.
+
+## Sample credits
+
+The acoustic pad packs use one-shot samples from these free drum libraries
+(extracted, trimmed, level-matched and encoded to ogg + m4a; see
+`samples/<pack>/`):
+
+- **Studio:** [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums)
+  by Karoryfer Samples, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/),
+  via the ready-mapped one-shots at
+  [midi.community](https://midi.community/sounds/big-rusty-drums/LICENSE.txt)
+  (same CC0 terms).
+- **Rock:** [SM Drums](https://github.com/sfzinstruments/SMDrums) by Scott
+  McLean, Tod Stillwell and Suleiman Ali, released into the
+  [public domain](https://smmdrums.wordpress.com/).
+- **Jazz:** [Swirly Drums](https://github.com/sfzinstruments/karoryfer.swirly-drums)
+  (brushes + hand percussion) by Karoryfer Samples, CC0 1.0.
+- Clap, clave, conga, cowbell and shaker pads in the acoustic packs keep
+  their TR-808 sounds from smplr's
+  [drum-machines](https://smpldsnds.github.io/) set.
 
 ## Kids display aids (Settings)
 

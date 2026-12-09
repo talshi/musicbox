@@ -33,8 +33,25 @@ export const SLOTS = [
   { id: "shaker", he: "מרקס", en: "Maraca", color: "#e8c547" },
 ];
 
+// Two kinds of packs:
+//  - `machine`: a smplr drum machine streamed from smpldsnds.github.io
+//    (electronic sounds — the TR-808 is canonical there).
+//  - `local`: real acoustic kit one-shots vendored in the repo under
+//    samples/<pack>/ (see README → Sample credits). Slot names double as
+//    file names, so every local pack uses the same 16-name list. Acoustic
+//    kits have no clap/clave/congas/shaker, so those slots keep their 808
+//    sounds (vendored alongside) — the same mixed approach Real Drum takes.
+//
 // Pack names follow the classic drum-app style Tal asked for
 // (standard / studio / rock / jazz / dance / electronic …).
+
+const LOCAL_SLOTS = [
+  "kick", "snare", "clap", "hh-closed",
+  "hh-open", "tom-low", "tom-mid", "tom-hi",
+  "cymbal", "rim", "cowbell", "clave",
+  "conga-low", "conga-mid", "conga-hi", "shaker",
+];
+
 export const PACKS = [
   {
     id: "electronic",
@@ -52,13 +69,22 @@ export const PACKS = [
     id: "studio",
     he: "סטודיו",
     en: "Studio",
-    machine: "LM-2", // LinnDrum — the most acoustic-sounding built-in
-    samples: [
-      "kick", "snare-m", "clap", "hhclosed",
-      "hhopen", "tom-l", "tom-m", "tom-h",
-      "crash", "stick-m", "cowbell", "tambourine",
-      "conga-l", "conga-m", "conga-h", "cabasa",
-    ],
+    local: "samples/studio", // Big Rusty Drums (Karoryfer Samples, CC0)
+    samples: LOCAL_SLOTS,
+  },
+  {
+    id: "rock",
+    he: "רוק",
+    en: "Rock",
+    local: "samples/rock", // SM Drums (public domain)
+    samples: LOCAL_SLOTS,
+  },
+  {
+    id: "jazz",
+    he: "ג'אז",
+    en: "Jazz",
+    local: "samples/jazz", // Swirly Drums (Karoryfer Samples, CC0) — brushes
+    samples: LOCAL_SLOTS,
   },
   {
     id: "dance",
@@ -70,18 +96,6 @@ export const PACKS = [
       "hihat-open", "tom-1", "tom-2", "tom-3",
       "crash", "ride", "cowbell", "clave",
       "tom-1", "tom-2", "tom-3", "clave",
-    ],
-  },
-  {
-    id: "rock",
-    he: "רוק",
-    en: "Rock",
-    machine: "MFB-512", // analog, 9 voices: variations fill the grid
-    samples: [
-      "kick", "snare", "clap", "hihat-closed",
-      "hihat-open", "tom-low", "tom-mid", "tom-hi",
-      "cymbal", "cymbal", "snare", "clap",
-      "tom-low", "tom-mid", "tom-hi", "hihat-open",
     ],
   },
 ];

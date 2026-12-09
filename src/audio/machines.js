@@ -15,6 +15,29 @@ const DM_BASE = "https://smpldsnds.github.io/drum-machines";
 
 const instrumentCache = new Map();
 
+// Local acoustic packs: one-shot samples vendored in the repo under
+// samples/<pack>/ (slot name = file name, ogg + m4a per slot). Built into
+// the same instrument shape smplr's DrumMachine uses for its drum machines,
+// so loading, CacheStorage caching and playback behave exactly like the
+// streamed machines. `baseHref` lets the offline audio-check harness resolve
+// the samples relative to the site root instead of its own /tests/ URL.
+export function localPackInstrument(pack, baseHref = location.href) {
+  const nameToSampleName = {};
+  const sampleGroupVariations = {};
+  for (const name of pack.samples) {
+    nameToSampleName[name] = name;
+    sampleGroupVariations[name] = [name];
+  }
+  return {
+    baseUrl: new URL(`${pack.local}/`, baseHref).href,
+    name: pack.id,
+    samples: [...pack.samples],
+    groupNames: [...pack.samples],
+    nameToSampleName,
+    sampleGroupVariations,
+  };
+}
+
 export function fetchMachineInstrument(name) {
   if (!instrumentCache.has(name)) {
     instrumentCache.set(name, loadInstrument(name));

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MusicBox audio check</title>
+  <style>
+    body { font: 14px/1.5 monospace; background: #14161c; color: #e8ebf0; padding: 16px; }
+    .fail { color: #ff7b72; }
+    .pass { color: #7ee787; }
+  </style>
+</head>
+<body>
+  <h1>Rendered-audio check: every pad, every pack</h1>
+  <pre id="out">running…</pre>
+  <script type="module">
+    // Renders each pack's 16 pads into an OfflineAudioContext (notes staggered
+    // 0.4s apart) and asserts every pad's time window carries real audio
+    // energy. Open this page over HTTP (locally or on the deployed site);
+    // the pre element ends with SUMMARY … PASS/FAIL per pack.
+    import { DrumMachine, CacheStorage } from "../vendor/smplr.mjs";
+    import { PACKS } from "../src/pads/packs.js";
+    import { fetchMachineInstrument, localPackInstrument } from "../src/audio/machines.js";
+
+    const GAP = 0.4; // seconds between pad hits
+    const RMS_MIN = 0.001; // -60 dBFS: anything audible clears this
+    const out = document.getElementById("out");
+    const lines = [];
+
+    function windowRms(data, sampleRate, startSec, endSec) {
+      const a = Math.floor(startSec * sampleRate);
+      const b = Math.min(data.length, Math.floor(endSec * sampleRate));
+      let sum = 0;
+      for (let i = a; i < b; i++) sum += data[i] * data[i];
+      return Math.sqrt(sum / Math.max(1, b - a));
+    }
+
+    for (const pack of PACKS) {
+      const sr = 44100;
+      const dur = pack.samples.length * GAP + 1.5;
+      const ctx = new OfflineAudioContext(2, Math.ceil(sr * dur), sr);
+      const instrument = pack.local
+        ? localPackInstrument(pack, new URL("../", location.href).href)
+        : await fetchMachineInstrument(pack.machine);
+      const drums = DrumMachine(ctx, {
+        instrument,
+        destination: ctx.destination,
+        storage: CacheStorage(),
+      });
+      await drums.load;
+      pack.samples.forEach((note, i) =>
+        drums.start({ note, velocity: 100, time: i * GAP })
+      );
+      const buffer = await ctx.startRendering();
+      const data = buffer.getChannelData(0);
+      let failures = 0;
+      pack.samples.forEach((note, i) => {
+        const rms = windowRms(data, sr, i * GAP + 0.005, i * GAP + GAP - 0.03);
+        if (rms < RMS_MIN) {
+          failures++;
+          lines.push(`FAIL ${pack.id} pad ${i} (${note}): rms=${rms.toFixed(6)}`);
+        }
+      });
+      lines.push(
+        `SUMMARY ${pack.id}: ${pack.samples.length - failures}/${pack.samples.length} pads sound ` +
+          (failures ? '<span class="fail">FAIL</span>' : '<span class="pass">PASS</span>')
+      );
+      out.innerHTML = lines.join("\n");
+    }
+    lines.push("DONE");
+    out.innerHTML = lines.join("\n");
+    document.title = "audio-check done";
+  </script>
+</body>
+</html>

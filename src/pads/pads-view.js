@@ -210,7 +210,7 @@ export class PadsView {
     this.progressFill.style.width = "0%";
     this.loadingCount.textContent = "";
     const drums = await createDrums({
-      machine: pack.machine,
+      pack,
       onLoadProgress: ({ loaded, total }) => {
         const pct = total ? (loaded / total) * 100 : 0;
         this.progressFill.style.width = `${pct}%`;
