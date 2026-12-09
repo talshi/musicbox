@@ -121,6 +121,11 @@ export class SongsView {
     view.querySelector("#transpose-up").addEventListener("click", () => this.#transposeBy(1));
 
     view.querySelector("#ed-lyrics").addEventListener("input", (e) => this.#onLyricsInput(e.target.value));
+    view.querySelector("#ed-dir").addEventListener("change", () => {
+      this.dirTouched = true;
+      this.#syncEditorDir();
+      this.#renderPreview();
+    });
     view.querySelector("#ed-save").addEventListener("click", () => this.#saveEditor());
     view.querySelector("#chord-apply").addEventListener("click", () => this.#applyChord());
     view.querySelector("#chord-remove").addEventListener("click", () => this.#removeChord());
@@ -308,13 +313,21 @@ export class SongsView {
       songId: song?.id ?? null,
       lines,
     };
+    this.dirTouched = !!(song || prefill); // fresh editor: direction follows the lyrics
     this.#setScreen("editor");
     const q = (s) => this.container.querySelector(s);
     q("#ed-title").value = song?.title ?? prefill?.title ?? "";
     q("#ed-artist").value = song?.artist ?? prefill?.artist ?? "";
-    q("#ed-dir").value = song?.lang ?? prefill?.lang ?? (getDirGuess(lines));
+    q("#ed-dir").value = song?.lang ?? prefill?.lang ?? getDirGuess(lines);
     q("#ed-lyrics").value = lines.map((l) => l.lyric).join("\n");
+    this.#syncEditorDir();
     this.#renderPreview();
+  }
+
+  // Keep the lyric textarea's direction aligned with the sheet direction.
+  #syncEditorDir() {
+    const dir = this.container.querySelector("#ed-dir").value;
+    this.container.querySelector("#ed-lyrics").dir = dir === "he" ? "rtl" : "ltr";
   }
 
   #onLyricsInput(text) {
@@ -328,6 +341,11 @@ export class SongsView {
         .filter((c) => c.pos <= lyric.length);
       return { lyric, chords };
     });
+    // Until the user picks a direction himself, it follows the text.
+    if (!this.dirTouched) {
+      this.container.querySelector("#ed-dir").value = getDirGuess(this.editor.lines);
+      this.#syncEditorDir();
+    }
     this.#renderPreview();
   }
 
