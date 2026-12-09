@@ -30,6 +30,11 @@ export const ICONS = {
     '<rect x="4" y="14" width="16" height="6" rx="3"/>' +
       '<path d="M12 14V4M8 8l4-4 4 4"/>'
   ),
+  metronome: svg(
+    '<path d="M8 3h8l4 18H4z"/>' +
+      '<path d="M12 7l4 9"/>' +
+      '<circle cx="16" cy="16" r="1.4" fill="currentColor" stroke="none"/>'
+  ),
   record: svg('<circle cx="12" cy="12" r="7" fill="currentColor" stroke="none"/>'),
   stop: svg('<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/>'),
   play: svg('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>'),
