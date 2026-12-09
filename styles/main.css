@@ -862,6 +862,22 @@ body {
 }
 
 /* Instrument name under each piece. */
+.kit-badge {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+  padding: 1px 7px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+
 .kit-label {
   position: absolute;
   top: calc(100% + 4px);
@@ -877,7 +893,23 @@ body {
 }
 
 @media (max-width: 700px) {
-  .kit-label {
+  .kit-badge {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+  padding: 1px 7px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+
+.kit-label {
     font-size: 11px;
   }
 }

@@ -29,16 +29,18 @@ const DEFAULT_SETTINGS = {
 // (percentages of the stage box, which keeps a fixed 16:10 aspect), and
 // what it looks like ("cymbal" = gold radial, "drum" = shell with rim).
 // Stage coordinates are physical, left-to-right as the player sees the kit.
+// Keys reuse the pad grid's physical mapping (event.code, Hebrew-layout
+// safe): the same slot plays from the same key on both views.
 const KIT_PIECES = [
-  { slot: "hh-open", x: 20, y: 4, size: 17, kind: "cymbal" },
-  { slot: "cowbell", x: 42, y: 0, size: 11, kind: "bell" },
-  { slot: "cymbal", x: 66, y: 2, size: 24, kind: "cymbal" },
-  { slot: "tom-hi", x: 35, y: 17, size: 17, kind: "drum" },
-  { slot: "tom-mid", x: 56, y: 22, size: 17, kind: "drum" },
-  { slot: "hh-closed", x: 2, y: 32, size: 20, kind: "cymbal" },
-  { slot: "snare", x: 13, y: 58, size: 23, kind: "drum" },
-  { slot: "kick", x: 40, y: 52, size: 26, kind: "drum", bass: true },
-  { slot: "tom-low", x: 68, y: 56, size: 24, kind: "drum" },
+  { slot: "hh-open", x: 20, y: 4, size: 17, kind: "cymbal", code: "KeyA", key: "A" },
+  { slot: "cowbell", x: 42, y: 0, size: 11, kind: "bell", code: "KeyE", key: "E" },
+  { slot: "cymbal", x: 66, y: 2, size: 24, kind: "cymbal", code: "KeyQ", key: "Q" },
+  { slot: "tom-hi", x: 35, y: 17, size: 17, kind: "drum", code: "KeyF", key: "F" },
+  { slot: "tom-mid", x: 56, y: 22, size: 17, kind: "drum", code: "KeyD", key: "D" },
+  { slot: "hh-closed", x: 2, y: 32, size: 20, kind: "cymbal", code: "KeyV", key: "V" },
+  { slot: "snare", x: 13, y: 58, size: 23, kind: "drum", code: "KeyX", key: "X" },
+  { slot: "kick", x: 40, y: 52, size: 26, kind: "drum", bass: true, code: "KeyZ", key: "Z" },
+  { slot: "tom-low", x: 68, y: 56, size: 24, kind: "drum", code: "KeyS", key: "S" },
 ];
 
 const slotById = Object.fromEntries(SLOTS.map((s) => [s.id, s]));
@@ -78,6 +80,7 @@ export class DrumsView {
                 data-piece="${i}"
                 style="--x:${p.x}; --y:${p.y}; --size:${p.size}; --pad-color:${slot.color}"
                 aria-label="">
+          <span class="kit-badge">${p.key}</span>
           <span class="kit-label" data-slot="${p.slot}"></span>
         </button>`;
     }).join("");
@@ -144,6 +147,7 @@ export class DrumsView {
 
     this.#bindToolbar(view);
     this.#bindSettings(view);
+    this.#bindKeyboard();
     this.applyStrings();
   }
 
@@ -253,7 +257,20 @@ export class DrumsView {
     setTimeout(() => piece.classList.remove("hit"), 110);
   }
 
+  #bindKeyboard() {
+    this._onKeyDown = (event) => {
+      if (event.repeat || event.target.matches("input, select, textarea")) return;
+      const index = KIT_PIECES.findIndex((p) => p.code === event.code);
+      if (index === -1) return;
+      event.preventDefault();
+      const piece = this.stage.querySelector(`[data-piece="${index}"]`);
+      if (piece) this.#hit(piece);
+    };
+    window.addEventListener("keydown", this._onKeyDown);
+  }
+
   destroy() {
     document.removeEventListener("pointerdown", this._onDocPointerDown);
+    window.removeEventListener("keydown", this._onKeyDown);
   }
 }
