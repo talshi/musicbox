@@ -287,14 +287,14 @@ body {
   border: 1px solid #b9b4a8;
   border-top: none;
   border-radius: 0 0 5px 5px;
-  background: var(--kid-color, var(--white-key));
+  background: var(--white-key);
   color: #6b675c;
   cursor: pointer;
   transition: background 0.05s;
 }
 
 .key.white.active {
-  background: var(--kid-color-active, var(--white-key-active));
+  background: var(--white-key-active);
 }
 
 .key.black {
@@ -373,17 +373,32 @@ body {
   z-index: 3;
 }
 
-/* Kids mode: Middle C dot */
-.key .mid-c-dot {
+/* Kids mode: pitch-colored dot, like a key sticker */
+.key .pitch-dot {
   position: absolute;
   top: 8px;
   left: 50%;
   transform: translateX(-50%);
-  width: max(8px, calc(var(--white-w) * 0.18));
-  height: max(8px, calc(var(--white-w) * 0.18));
+  width: max(9px, calc(var(--white-w) * 0.2));
+  height: max(9px, calc(var(--white-w) * 0.2));
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Kids mode: Middle C marker — larger and ringed so it stands out from the
+   pitch dots; replaces C4's pitch dot. */
+.key .mid-c-dot {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max(13px, calc(var(--white-w) * 0.28));
+  height: max(13px, calc(var(--white-w) * 0.28));
   border-radius: 50%;
   background: var(--accent);
-  border: 2px solid rgba(255, 255, 255, 0.85);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1px rgba(20, 22, 28, 0.25);
   pointer-events: none;
   z-index: 3;
 }
