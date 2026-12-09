@@ -1456,3 +1456,8 @@ body {
   background: var(--accent, #4d9fff);
   color: #fff;
 }
+
+/* the hidden attribute must win over the flex/block display of import UI parts */
+.import-overlay [hidden] {
+  display: none !important;
+}
