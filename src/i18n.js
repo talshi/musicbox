@@ -1,0 +1,85 @@
+// MusicBox — UI strings and language handling.
+// Every user-visible string lives here so a language switch swaps the whole UI.
+
+export const STRINGS = {
+  he: {
+    appTitle: "MusicBox",
+    navPiano: "פסנתר",
+    navDrums: "תופים",
+    comingSoon: "בקרוב",
+    loadingSamples: "טוען דגימות פסנתר…",
+    startPlaying: "אפשר לנגן",
+    samplesReady: (loaded, total) => `${loaded} מתוך ${total} דגימות`,
+    tooltipVolume: "עוצמה",
+    tooltipSustain: "דוושת סוסטיין",
+    tooltipSettings: "הגדרות",
+    settingsTitle: "הגדרות",
+    settingVolume: "עוצמה",
+    settingReverb: "הדהוד (ריוורב)",
+    settingReverbHint: "אקולסטיקה של אולם קונצרטים",
+    settingVelocity: "עוצמה לפי מיקום המגע",
+    settingVelocityHint: "נגיעה בתחתית הקליד מנגנת חזק יותר",
+    settingLabels: "שמות תווים על הקלידים",
+    labelsOff: "ללא",
+    labelsLatin: "C D E",
+    labelsHebrew: "דו רה מי",
+    settingLanguage: "שפה / Language",
+    advanced: "מתקדם",
+    settingLatency: "השהיית שמע (מדידה)",
+    latencyHint: "מה שנמדד במכשיר הזה — מתחת ל־20ms מרגיש מיידי",
+    latencyValue: (base, output, touch) =>
+      `מנוע: ~${base}ms` +
+      (output != null ? ` · פלט: ~${output}ms` : "") +
+      (touch != null ? ` · מגע→צליל: ~${touch}ms` : ""),
+    latencyNotMeasured: "יגע בקליד כדי למדוד",
+  },
+  en: {
+    appTitle: "MusicBox",
+    navPiano: "Piano",
+    navDrums: "Drums",
+    comingSoon: "Soon",
+    loadingSamples: "Loading piano samples…",
+    startPlaying: "Start playing",
+    samplesReady: (loaded, total) => `${loaded} of ${total} samples`,
+    tooltipVolume: "Volume",
+    tooltipSustain: "Sustain pedal",
+    tooltipSettings: "Settings",
+    settingsTitle: "Settings",
+    settingVolume: "Volume",
+    settingReverb: "Reverb",
+    settingReverbHint: "Concert-hall acoustics",
+    settingVelocity: "Velocity by touch position",
+    settingVelocityHint: "Touching the bottom of a key plays harder",
+    settingLabels: "Note names on keys",
+    labelsOff: "Off",
+    labelsLatin: "C D E",
+    labelsHebrew: "דו רה מי",
+    settingLanguage: "Language / שפה",
+    advanced: "Advanced",
+    settingLatency: "Audio latency (measured)",
+    latencyHint: "Measured on this device — under 20ms feels instant",
+    latencyValue: (base, output, touch) =>
+      `engine: ~${base}ms` +
+      (output != null ? ` · output: ~${output}ms` : "") +
+      (touch != null ? ` · touch→sound: ~${touch}ms` : ""),
+    latencyNotMeasured: "Touch a key to measure",
+  },
+};
+
+const LANG_KEY = "musicbox:lang";
+
+export function getLanguage() {
+  const saved = localStorage.getItem(LANG_KEY);
+  return saved === "en" ? "en" : "he";
+}
+
+export function setLanguage(lang) {
+  localStorage.setItem(LANG_KEY, lang);
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
+}
+
+export function t(key, ...args) {
+  const value = STRINGS[getLanguage()][key];
+  return typeof value === "function" ? value(...args) : value;
+}

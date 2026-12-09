@@ -1,0 +1,96 @@
+// MusicBox — audio engine: one shared AudioContext, master volume,
+// sample caching, and latency measurement.
+//
+// Latency strategy (touch → sound):
+//  1. `latencyHint: "interactive"` asks the browser for the smallest buffer.
+//  2. The context is created at page load and resumed on the first gesture,
+//     so by the time a key is touched the pipeline is already running.
+//  3. Notes are started immediately in the pointerdown handler — no
+//     requestAnimationFrame or network round-trip in between.
+//  4. Samples are cached in CacheStorage after the first visit.
+//
+// What we measure (shown in Settings → Advanced):
+//  - context.baseLatency:   the browser's own processing buffer.
+//  - context.outputLatency: hardware/OS output path (Chrome Android exposes it).
+//  - touch→sound:           ms from the pointerdown event to smplr dispatching
+//                           the note into the audio engine (onStart callback).
+//                           Add base+output for the full path to the speaker.
+
+import { SplendidGrandPiano, Reverb, CacheStorage } from "../../vendor/smplr.mjs";
+
+let context = null;
+let masterGain = null;
+let lastTouchPerf = null; // performance.now() of the latest key touch
+let lastTouchToStartMs = null;
+
+export function getContext() {
+  if (!context) {
+    context = new AudioContext({ latencyHint: "interactive" });
+    masterGain = context.createGain();
+    masterGain.connect(context.destination);
+  }
+  return context;
+}
+
+/** Call from any user gesture — safe to call repeatedly. */
+export function unlockAudio() {
+  const ctx = getContext();
+  if (ctx.state !== "running") ctx.resume();
+}
+
+export function setMasterVolume(value01) {
+  getContext();
+  // Perceptual taper: square the linear slider value.
+  masterGain.gain.value = value01 * value01;
+}
+
+export function getMasterDestination() {
+  getContext();
+  return masterGain;
+}
+
+/** Record a key touch so the next onStart can compute touch→sound latency. */
+export function markTouch() {
+  lastTouchPerf = performance.now();
+}
+
+function onNoteStart() {
+  if (lastTouchPerf != null) {
+    lastTouchToStartMs = Math.round(performance.now() - lastTouchPerf);
+    lastTouchPerf = null;
+  }
+}
+
+export function getLatencyInfo() {
+  const ctx = getContext();
+  return {
+    state: ctx.state,
+    sampleRate: ctx.sampleRate,
+    baseLatencyMs: ctx.baseLatency != null ? Math.round(ctx.baseLatency * 1000) : null,
+    outputLatencyMs: ctx.outputLatency != null ? Math.round(ctx.outputLatency * 1000) : null,
+    touchToStartMs: lastTouchToStartMs,
+  };
+}
+
+/**
+ * Create the Salamander Grand Piano (via smplr's SplendidGrandPiano).
+ * Samples stream from smpldsnds.github.io and are cached in CacheStorage,
+ * so only the first visit downloads them. Notes can play as soon as the
+ * first sample arrives; unloaded keys fall back to the nearest sample.
+ */
+export function createPiano({ onLoadProgress } = {}) {
+  const ctx = getContext();
+  const piano = SplendidGrandPiano(ctx, {
+    destination: masterGain,
+    storage: CacheStorage(),
+    onStart: onNoteStart,
+    onLoadProgress,
+  });
+  // Concert-hall reverb on a send bus; mix 0 = off.
+  piano.output.addEffect("reverb", Reverb(ctx), 0);
+  return piano;
+}
+
+export function setReverbMix(piano, mix01) {
+  piano.output.setEffectMix("reverb", mix01);
+}
