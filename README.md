@@ -32,11 +32,15 @@ python3 -m http.server 8000
 
 The piano is playable from a physical keyboard. The mapping follows physical
 key positions (`event.code`), so it works with any input language, including a
-Hebrew keyboard layout:
+Hebrew keyboard layout.
 
-- White keys: `A S D F G H J K` = C D E F G A B C (A is middle C, K the C above)
+**The shortcuts follow the octave on screen:** `A` always plays the lowest
+(leftmost) C visible right now, `K` the C above it. Scroll or zoom to another
+octave and the badges — and what each letter plays — move with the view.
+
+- White keys: `A S D F G H J K` = C D E F G A B C
 - Black keys: `W E T Y U` (the row above the corresponding white keys)
-- `Z` / `X`: shift the anchor octave down/up; letter badges follow the anchor
+- `Z` / `X`: scroll one octave down/up (the anchor follows the view)
 - `Space`: hold for the sustain pedal
 
 Toggle the on-key letter badges in Settings.

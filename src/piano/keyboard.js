@@ -55,6 +55,7 @@ export class PianoKeyboard {
     this.activeMidis = new Map(); // midi → count of sources holding it
     this.keysByMidi = new Map(); // midi → element
     this.shortcutHints = true; // show A-K / W-U badges on the mapped keys
+    this.anchorMidi = BASE_MIDI; // lowest C visible on screen; shortcuts follow it
 
     this.#build();
     this.#bindPointerEvents();
@@ -149,18 +150,41 @@ export class PianoKeyboard {
     this.#renderShortcutHints();
   }
 
-  /** Draw badges for the current anchor octave; follows z/x octave shifts. */
+  /** Draw badges for the current anchor octave; follows the visible octave. */
   #renderShortcutHints() {
     for (const el of this.keyboardEl.querySelectorAll(".shortcut")) el.remove();
     if (!this.shortcutHints) return;
     for (const [code, offset] of Object.entries(KEY_MAP)) {
-      const midi = BASE_MIDI + this.octaveShift + offset;
+      const midi = this.anchorMidi + offset;
       const key = this.keysByMidi.get(midi);
       if (!key) continue;
       const badge = document.createElement("span");
       badge.className = "shortcut";
       badge.textContent = KEY_BADGES[code];
       key.appendChild(badge);
+    }
+  }
+
+  /**
+   * The shortcuts anchor is the octave on screen right now: A plays the
+   * lowest (leftmost) C visible in the viewport. Scroll or zoom anywhere and
+   * the badges — and what A-K play — follow.
+   */
+  #updateAnchor() {
+    const viewLeft = this.scrollEl.scrollLeft;
+    let anchor = null;
+    for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) {
+      if (midi % 12 !== 0) continue; // C notes only
+      const key = this.keysByMidi.get(midi);
+      if (key.offsetLeft + key.offsetWidth > viewLeft + 1) {
+        anchor = midi;
+        break;
+      }
+    }
+    if (anchor == null) anchor = 108; // scrolled past the end: stay on C8
+    if (anchor !== this.anchorMidi) {
+      this.anchorMidi = anchor;
+      this.#renderShortcutHints();
     }
   }
 
@@ -186,6 +210,7 @@ export class PianoKeyboard {
 
     scroller.scrollLeft = anchorRatio * 52 * clamped - (anchorX != null ? anchorX : scroller.clientWidth / 2);
     this.#syncMinimap();
+    this.#updateAnchor();
   }
 
   #midiToX(midi) {
@@ -198,6 +223,7 @@ export class PianoKeyboard {
     const target = this.#midiToX(midi) - this.scrollEl.clientWidth / 2;
     this.scrollEl.scrollLeft = Math.max(0, target);
     this.#syncMinimap();
+    this.#updateAnchor();
   }
 
   #syncMinimap() {
@@ -290,7 +316,10 @@ export class PianoKeyboard {
       { passive: false }
     );
 
-    this.scrollEl.addEventListener("scroll", () => this.#syncMinimap(), { passive: true });
+    this.scrollEl.addEventListener("scroll", () => {
+      this.#syncMinimap();
+      this.#updateAnchor();
+    }, { passive: true });
     new ResizeObserver(() => this.#syncMinimap()).observe(this.scrollEl);
   }
 
@@ -347,22 +376,21 @@ export class PianoKeyboard {
 
   #bindComputerKeyboard() {
     this.heldKeys = new Map(); // physical key code → midi
-    this.octaveShift = 0;
-    this.#renderShortcutHints();
+    this.#updateAnchor();
 
     window.addEventListener("keydown", (event) => {
       if (event.repeat || event.target.matches("input, select, textarea")) return;
       const code = event.code;
       if (code === "KeyZ" || code === "KeyX") {
-        this.octaveShift += code === "KeyX" ? 12 : -12;
-        this.octaveShift = Math.max(-36, Math.min(36, this.octaveShift));
-        this.#renderShortcutHints();
-        this.centerOn(BASE_MIDI + this.octaveShift); // keep the anchor octave in view
+        // Octave navigation: scroll the view one octave; the anchor follows.
+        const octavePx = 7 * this.whiteWidth;
+        this.scrollEl.scrollLeft += code === "KeyX" ? octavePx : -octavePx;
+        this.#updateAnchor();
         return;
       }
       const offset = KEY_MAP[code];
       if (offset == null) return;
-      const midi = BASE_MIDI + this.octaveShift + offset;
+      const midi = this.anchorMidi + offset;
       if (midi < MIDI_MIN || midi > MIDI_MAX || this.heldKeys.has(code)) return;
       this.heldKeys.set(code, midi);
       this.#noteOn(midi, 96);
