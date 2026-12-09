@@ -181,6 +181,9 @@ export class PianoKeyboard {
       badge.textContent = KEY_BADGES[code];
       key.appendChild(badge);
     }
+    // Badges were recreated — reapply the pitch rings (and bottom dots on
+    // keys that have no badge).
+    this.#renderKidDots();
   }
 
   /**
@@ -430,21 +433,34 @@ export class PianoKeyboard {
     this.#renderKidDots();
   }
 
-  /** Draw pitch dots and the Middle C marker; the marker replaces C4's dot. */
+  /** Draw the pitch coloring and the Middle C marker. A white key with a
+      shortcut badge gets a colored ring around the badge; a key without one
+      gets a small dot at the bottom. The marker sits at the top of C4. */
   #renderKidDots() {
     for (const el of this.keyboardEl.querySelectorAll(".pitch-dot, .mid-c-dot")) {
       el.remove();
     }
+    for (const el of this.keyboardEl.querySelectorAll(".shortcut")) {
+      el.style.removeProperty("border-color");
+      el.style.removeProperty("color");
+      el.style.removeProperty("opacity");
+    }
     if (this.keyColorsOn) {
       for (const [midi, key] of this.keysByMidi) {
         if (isBlack(midi)) continue;
-        if (this.middleCOn && midi === BASE_MIDI) continue; // marker replaces it
         const colors = PITCH_COLORS[midi % 12];
         if (!colors) continue;
-        const dot = document.createElement("span");
-        dot.className = "pitch-dot";
-        dot.style.background = colors[0];
-        key.appendChild(dot);
+        const badge = key.querySelector(".shortcut");
+        if (badge) {
+          badge.style.borderColor = colors[0];
+          badge.style.color = colors[0];
+          badge.style.opacity = "1";
+        } else {
+          const dot = document.createElement("span");
+          dot.className = "pitch-dot";
+          dot.style.background = colors[0];
+          key.appendChild(dot);
+        }
       }
     }
     if (this.middleCOn) {
