@@ -769,3 +769,112 @@ body {
     font-size: 12px;
   }
 }
+
+/* ---------- drums view (visual kit) ---------- */
+
+.drums-view {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.kit-stage-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px 18px;
+  min-height: 0;
+}
+
+/* The stage keeps a fixed 16:10 box so piece positions stay coherent;
+   it is as large as the viewport allows. */
+.kit-stage {
+  position: relative;
+  width: min(100%, calc((100dvh - 130px) * 1.6));
+  max-width: 900px;
+  aspect-ratio: 16 / 10;
+  margin: auto;
+}
+
+.kit-piece {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  width: calc(var(--size) * 1%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  transition: transform 70ms ease, filter 70ms ease;
+}
+
+.kit-piece.hit {
+  transform: scale(1.08);
+  filter: brightness(1.45);
+}
+
+/* Cymbals: gold radial with a darker edge, like hammered brass. */
+.kit-cymbal {
+  background: radial-gradient(circle at 38% 34%,
+      #ffe9a8 0%, #f0c85a 38%, #c99a2e 72%, #8a651c 100%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5),
+    inset 0 -3px 6px rgba(90, 60, 5, 0.55);
+  border: 2px solid #6e5217;
+}
+
+/* Cowbell: a small dark-metal rounded square. */
+.kit-bell {
+  border-radius: 22%;
+  background: linear-gradient(160deg, #d7dde5 0%, #9aa4b0 45%, #5c656f 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5),
+    inset 0 -2px 4px rgba(30, 34, 40, 0.6);
+  border: 2px solid #454c55;
+}
+
+/* Drums: shell ring in the slot color, skin head inside. The kick gets a
+   port hole like a real bass drum. */
+.kit-drum {
+  background:
+    radial-gradient(circle,
+      #e9e4d8 0%, #e9e4d8 55%,
+      color-mix(in srgb, var(--pad-color, #8a94a6) 85%, #000) 57%,
+      color-mix(in srgb, var(--pad-color, #8a94a6) 60%, #000) 78%,
+      #1c1f26 100%);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.55);
+  border: 1px solid #10131a;
+}
+
+.kit-bass::after {
+  content: "";
+  position: absolute;
+  left: 62%;
+  top: 64%;
+  width: 16%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #14161c;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+/* Instrument name under each piece. */
+.kit-label {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (max-width: 700px) {
+  .kit-label {
+    font-size: 10px;
+  }
+}

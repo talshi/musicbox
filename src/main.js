@@ -4,11 +4,12 @@ import { t, getLanguage, setLanguage } from "./i18n.js";
 import { ICONS } from "./ui/icons.js";
 import { PianoView } from "./piano/piano-view.js";
 import { PadsView } from "./pads/pads-view.js";
+import { DrumsView } from "./drums/drums-view.js";
 
 const TABS = [
   { id: "piano", icon: ICONS.piano, labelKey: "navPiano", enabled: true },
   { id: "pads", icon: ICONS.pads, labelKey: "navPads", enabled: true },
-  { id: "drums", icon: ICONS.drums, labelKey: "navDrums", enabled: false },
+  { id: "drums", icon: ICONS.drums, labelKey: "navDrums", enabled: true },
 ];
 
 let activeTab = null;
@@ -38,6 +39,7 @@ function showTab(id) {
   main.innerHTML = "";
   if (id === "piano") currentView = new PianoView(main);
   if (id === "pads") currentView = new PadsView(main);
+  if (id === "drums") currentView = new DrumsView(main);
   if (currentView) currentView.onLanguageChange = applyLanguage;
   buildNav();
 }
