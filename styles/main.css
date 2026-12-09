@@ -871,6 +871,7 @@ body {
   color: var(--text-dim);
   white-space: nowrap;
   pointer-events: none;
+  z-index: 3;
   /* stays readable where a label lands on another piece's rim */
   text-shadow: 0 1px 3px var(--bg), 0 0 6px var(--bg);
 }
