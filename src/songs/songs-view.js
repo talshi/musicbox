@@ -244,28 +244,46 @@ export class SongsView {
     }
 
     this.listEl.appendChild(this.#sectionHeader(t("songsBuiltIn")));
-    const grid = this.#grid();
+    const built = document.createElement("div");
+    built.className = "lib-rows";
     for (const song of SONGS) {
-      const card = document.createElement("button");
-      card.className = "song-card";
-      card.dir = song.lang === "he" ? "rtl" : "ltr";
-      card.innerHTML = `<span class="song-card-title">${song.title}</span><span class="song-card-artist">${song.artist}</span>`;
-      card.addEventListener("click", () => this.#showSong(song));
-      grid.appendChild(card);
+      built.appendChild(this.#rowFor({ title: song.title, artist: song.artist, lang: song.lang, onOpen: () => this.#showSong(song) }));
     }
-    this.listEl.appendChild(grid);
+    this.listEl.appendChild(built);
 
     this.listEl.appendChild(this.#sectionHeader(t("songsPopular"), t("songsPopularHint")));
-    const pop = this.#grid();
+    const pop = document.createElement("div");
+    pop.className = "lib-rows";
     for (const item of POPULAR_TITLES) {
-      const card = document.createElement("button");
-      card.className = "song-card song-card-popular";
-      card.dir = item.lang === "he" ? "rtl" : "ltr";
-      card.innerHTML = `<span class="song-card-title">${item.title}</span><span class="song-card-artist">${item.artist}</span>`;
-      card.addEventListener("click", () => this.#showEditor(null, item));
-      pop.appendChild(card);
+      pop.appendChild(
+        this.#rowFor({
+          title: item.title,
+          artist: item.artist,
+          lang: item.lang,
+          actLabel: "＋",
+          onAction: () => this.#showEditor(null, item),
+          onOpen: () => this.#showEditor(null, item),
+        })
+      );
     }
     this.listEl.appendChild(pop);
+  }
+
+  // one simple row, same style as the personal library — no cards anywhere
+  #rowFor({ title, artist, lang, actLabel = null, onAction = null, onOpen }) {
+    const row = document.createElement("div");
+    row.className = "song-row";
+    row.dir = lang === "he" ? "rtl" : "ltr";
+    row.innerHTML = `
+      <span class="song-row-title">${escapeHtml(title)}</span>
+      <span class="song-row-artist">${escapeHtml(artist ?? "")}</span>
+      <span class="spacer"></span>
+      ${actLabel ? `<button class="chip-btn song-row-act" data-act="go" aria-label="${escapeHtml(title)}">${actLabel}</button>` : ""}`;
+    row.addEventListener("click", (e) => {
+      if (e.target.closest("[data-act]")) { onAction?.(); return; }
+      onOpen();
+    });
+    return row;
   }
 
   // a song's language comes from its lyrics, not a stored flag (early bulk
@@ -331,12 +349,6 @@ export class SongsView {
     h.className = "song-list-header";
     h.innerHTML = hint ? `<span>${text}</span><span class="song-list-hint">${hint}</span>` : `<span>${text}</span>`;
     return h;
-  }
-
-  #grid() {
-    const g = document.createElement("div");
-    g.className = "song-grid";
-    return g;
   }
 
   // ---------- sheet ----------

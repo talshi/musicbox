@@ -1036,12 +1036,6 @@ body {
   overscroll-behavior: contain;
 }
 
-.song-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
-  padding: 8px 4px 20px;
-}
 
 .song-list-header {
   display: flex;
@@ -1057,33 +1051,9 @@ body {
   color: var(--text-dim);
 }
 
-.song-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 16px;
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-  text-align: start;
-}
 
-.song-card:active {
-  border-color: var(--accent);
-}
 
-.song-card-title {
-  font-size: 18px;
-  font-weight: 600;
-}
 
-.song-card-artist {
-  font-size: 13px;
-  color: var(--text-dim);
-}
 
 .song-controls {
   display: flex;
@@ -1164,24 +1134,8 @@ body {
   vertical-align: middle;
 }
 
-.song-card-actions {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
-}
 
-.song-card-popular .song-card-title {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-}
 
-.song-card-popular .song-card-title::after {
-  content: "＋";
-  color: var(--accent);
-  flex: 0 0 auto;
-}
 
 /* editor */
 .song-editor {
