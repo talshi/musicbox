@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MusicBox progress-storage check</title>
+  <style>
+    body { font: 14px/1.5 monospace; background: #14161c; color: #e8ebf0; padding: 16px; }
+    .fail { color: #ff7b72; }
+    .pass { color: #7ee787; }
+  </style>
+</head>
+<body>
+  <h1>Learning progress storage check (IndexedDB)</h1>
+  <pre id="out">running…</pre>
+  <script type="module">
+    // Exercises src/learn/progress.js against a real browser IndexedDB:
+    // schema creation, lesson merging rules, append-only attempts with their
+    // index, streak arithmetic, profile totals, and an export → wipe → import
+    // roundtrip. Open this page over HTTP (locally or on the deployed site);
+    // the pre element ends with SUMMARY … PASS/FAIL.
+    import {
+      getLesson,
+      getAllLessons,
+      saveLessonProgress,
+      recordAttempt,
+      getAttempts,
+      getProfile,
+      requestPersistentStorage,
+      exportProgress,
+      importProgress,
+      _closeProgressForTests,
+    } from "../src/learn/progress.js";
+
+    const out = document.getElementById("out");
+    const lines = [];
+    let failures = 0;
+
+    function render() {
+      out.innerHTML = lines
+        .map((l) => `<span class="${l.startsWith("FAIL") || l.includes(" FAIL") ? "fail" : "pass"}">${l}</span>`)
+        .join("\n");
+    }
+
+    function check(name, cond, extra = "") {
+      lines.push(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`);
+      if (!cond) failures++;
+      render();
+    }
+
+    window.addEventListener("unhandledrejection", (e) => {
+      lines.push(`FAIL uncaught rejection — ${e.reason?.message ?? e.reason}`);
+      failures++;
+      lines.push(`SUMMARY progress-storage: FAIL (crashed)`);
+      render();
+      e.preventDefault();
+    });
+
+    const DAY = 24 * 60 * 60 * 1000;
+    // Anchor "now" at a fixed local noon so day boundaries never flake the test.
+    const base = new Date();
+    base.setHours(12, 0, 0, 0);
+    const T0 = base.getTime();
+
+    // Start from a clean database regardless of what a previous run left behind.
+    await _closeProgressForTests();
+    await new Promise((resolve) => {
+      const del = indexedDB.deleteDatabase("musicbox-learn");
+      del.onsuccess = del.onerror = () => resolve();
+    });
+
+    // 1. schema: stores and the [lessonId, ts] index exist
+    await saveLessonProgress({ lessonId: "probe", status: "unlocked" });
+    await _closeProgressForTests();
+    {
+      const dbs = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("musicbox-learn");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const names = Array.from(dbs.objectStoreNames);
+      check("schema: lessons store", names.includes("lessons"));
+      check("schema: attempts store", names.includes("attempts"));
+      check("schema: profile store", names.includes("profile"));
+      const tx = dbs.transaction("attempts");
+      check("schema: by-lesson index", Array.from(tx.objectStore("attempts").indexNames).includes("by-lesson"));
+      dbs.close();
+    }
+    await new Promise((resolve) => {
+      const del = indexedDB.deleteDatabase("musicbox-learn");
+      del.onsuccess = del.onerror = () => resolve();
+    });
+
+    // 2. lesson progress: create, read, and merge rules
+    await saveLessonProgress({ lessonId: "l1", status: "unlocked", score: 70, stars: 2 });
+    let l1 = await getLesson("l1");
+    check("lesson created", l1 && l1.status === "unlocked" && l1.bestScore === 70 && l1.stars === 2);
+
+    await saveLessonProgress({ lessonId: "l1", status: "completed", score: 55, stars: 1 });
+    l1 = await getLesson("l1");
+    check("bestScore only rises", l1.bestScore === 70, `got ${l1.bestScore}`);
+    check("stars only rise", l1.stars === 2, `got ${l1.stars}`);
+    check("completedAt set on completion", typeof l1.completedAt === "number");
+
+    const firstCompletedAt = l1.completedAt;
+    await saveLessonProgress({ lessonId: "l1", status: "completed", score: 92, stars: 3 });
+    l1 = await getLesson("l1");
+    check("completedAt is sticky", l1.completedAt === firstCompletedAt);
+    check("bestScore updates upward", l1.bestScore === 92 && l1.stars === 3);
+
+    check("missing lesson reads null", (await getLesson("nope")) === null);
+
+    let threw = false;
+    try { await saveLessonProgress({ lessonId: "x", status: "bogus" }); } catch { threw = true; }
+    check("bad status rejected", threw);
+
+    await saveLessonProgress({ lessonId: "l2", status: "locked" });
+    check("getAllLessons lists both", (await getAllLessons()).length === 2);
+
+    // 3. attempts: append-only history in chronological order via the index
+    await recordAttempt({ lessonId: "l1", score: 60, durationMs: 5000, ts: T0 - 2 * DAY });
+    await recordAttempt({ lessonId: "l1", score: 75, durationMs: 7000, ts: T0 - DAY, details: { hand: "right" } });
+    await recordAttempt({ lessonId: "l1", score: 80, durationMs: 6000, ts: T0 });
+    await recordAttempt({ lessonId: "l2", score: 10, durationMs: 1000, ts: T0 });
+
+    const attempts = await getAttempts("l1");
+    check("attempts counted per lesson", attempts.length === 3, `got ${attempts.length}`);
+    check(
+      "attempts ordered by ts",
+      attempts[0].ts === T0 - 2 * DAY && attempts[1].ts === T0 - DAY && attempts[2].ts === T0
+    );
+    check("attempt ids auto-increment", attempts[0].id < attempts[1].id && attempts[1].id < attempts[2].id);
+    check("attempt details preserved", attempts[1].details?.hand === "right");
+
+    l1 = await getLesson("l1");
+    check("recordAttempt lifts bestScore", l1.bestScore === 92, `got ${l1.bestScore}`); // 92 from above beats 80
+
+    // 4. profile: totals and streak arithmetic
+    let p = await getProfile();
+    check("profile totals", p.totalAttempts === 4 && p.totalDurationMs === 19000, JSON.stringify(p));
+    check("streak after 3 consecutive days", p.streakDays === 3, `got ${p.streakDays}`);
+    check("lastPracticeDay is today", p.lastPracticeDay != null);
+
+    // same day again: streak unchanged
+    await recordAttempt({ lessonId: "l1", ts: T0 + 3600_000 });
+    p = await getProfile();
+    check("same-day attempt keeps streak", p.streakDays === 3, `got ${p.streakDays}`);
+
+    // next day: streak grows; then a two-day gap: streak restarts
+    await recordAttempt({ lessonId: "l1", ts: T0 + DAY });
+    p = await getProfile();
+    check("next-day attempt grows streak", p.streakDays === 4, `got ${p.streakDays}`);
+    await recordAttempt({ lessonId: "l1", ts: T0 + 3 * DAY + 2 * DAY }); // 5 days after T0, gap of 3
+    p = await getProfile();
+    check("gap restarts streak", p.streakDays === 1, `got ${p.streakDays}`);
+
+    // 5. export → wipe → import roundtrip
+    const dump = await exportProgress();
+    check("export envelope", dump.app === "musicbox" && dump.kind === "learn-progress" && dump.version === 1);
+    const exportedCounts = `${dump.lessons.length}/${dump.attempts.length}`;
+    check("export carries data", dump.lessons.length >= 2 && dump.attempts.length >= 6, exportedCounts);
+
+    await _closeProgressForTests();
+    await new Promise((resolve) => {
+      const del = indexedDB.deleteDatabase("musicbox-learn");
+      del.onsuccess = del.onerror = () => resolve();
+    });
+
+    await importProgress(dump);
+    const attemptsAfter = await getAttempts("l1");
+    l1 = await getLesson("l1");
+    p = await getProfile();
+    check("import restores lessons", l1 && l1.bestScore === 92 && l1.stars === 3 && l1.status === "completed");
+    check("import restores attempts", attemptsAfter.length === dump.attempts.filter((a) => a.lessonId === "l1").length, `got ${attemptsAfter.length}`);
+    check("import restores profile", p.totalAttempts === dump.profile.totalAttempts && p.streakDays === dump.profile.streakDays);
+
+    // importing the same file again must not duplicate attempts
+    await importProgress(dump);
+    check("re-import is idempotent", (await getAttempts("l1")).length === attemptsAfter.length);
+
+    let badThrew = false;
+    try { await importProgress({ hello: "world" }); } catch { badThrew = true; }
+    check("bad import file rejected", badThrew);
+
+    // 6. persistent-storage request: best-effort, must return a boolean
+    const persisted = await requestPersistentStorage();
+    check("storage.persist answered", typeof persisted === "boolean", `granted=${persisted}`);
+
+    lines.push(`SUMMARY progress-storage: ${failures === 0 ? "PASS" : "FAIL"} (${failures} failures)`);
+    render();
+  </script>
+</body>
+</html>

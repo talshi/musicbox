@@ -153,10 +153,16 @@ touch→sound dispatch) are shown in Settings → Advanced.
 
 ### Data storage
 
-Settings live in `localStorage`. Future progress tracking (teaching stage) is
-**browser-only by design**: per-device data, no server, no sync — plan on
-IndexedDB (or sqlite-wasm if relations get complex). Keep instrument code free
-of network writes so that stays true.
+Settings live in `localStorage`. Learning progress (teaching stage) lives in
+IndexedDB via `src/learn/progress.js`: three stores — `lessons` (per-lesson
+status, best score, stars, completion date), `attempts` (append-only history,
+indexed by `[lessonId, ts]`) and `profile` (practice streak, last practice
+day, totals). Schema is versioned with migrations; export/import uses the same
+JSON envelope as the songs library; `requestPersistentStorage()` asks the
+browser not to evict the data. Everything stays **browser-only by design**:
+per-device data, no server, no sync. Keep instrument code free of network
+writes so that stays true. Run the storage checks at
+`tests/progress-check.html` (serve the repo over HTTP first).
 
 ### Samples
 
