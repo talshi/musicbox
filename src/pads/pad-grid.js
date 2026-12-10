@@ -31,6 +31,7 @@ export class PadGrid {
     this.handlers = handlers;
     this.slots = [];
     this.pads = []; // element per slot index
+    this.hitTimers = new Map();
     this.badgesOn = true;
     this.colorsOn = true;
     this.gridEl = document.createElement("div");
@@ -43,6 +44,7 @@ export class PadGrid {
 
   /** Render 16 slots. Top visual row = slots 12-15, bottom row = 0-3. */
   render(slots) {
+    this.#clearHitTimers();
     this.slots = slots;
     this.pads = new Array(slots.length).fill(null);
     this.gridEl.innerHTML = "";
@@ -86,10 +88,12 @@ export class PadGrid {
   hit(slotIndex) {
     const pad = this.pads[slotIndex];
     if (pad) {
-      pad.classList.remove("hit");
-      // Restart the CSS animation on rapid re-hits.
-      void pad.offsetWidth;
+      clearTimeout(this.hitTimers.get(pad));
       pad.classList.add("hit");
+      this.hitTimers.set(pad, setTimeout(() => {
+        pad.classList.remove("hit");
+        this.hitTimers.delete(pad);
+      }, 100));
     }
     this.handlers.onHit(slotIndex);
   }
@@ -110,7 +114,13 @@ export class PadGrid {
     window.addEventListener("keydown", this._onKeyDown);
   }
 
+  #clearHitTimers() {
+    for (const timer of this.hitTimers.values()) clearTimeout(timer);
+    this.hitTimers.clear();
+  }
+
   destroy() {
+    this.#clearHitTimers();
     window.removeEventListener("keydown", this._onKeyDown);
   }
 }
