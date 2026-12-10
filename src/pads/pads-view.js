@@ -5,14 +5,14 @@
 import { t } from "../i18n.js";
 import { ICONS } from "../ui/icons.js";
 import {
-  createDrums,
   setMasterVolume,
   unlockAudio,
   markTouch,
 } from "../audio/engine.js";
 import { PadGrid } from "./pad-grid.js";
+import { PackLoader } from "../audio/pack-loader.js";
 import { RecordBar } from "../ui/record-bar.js";
-import { SLOTS, PACKS, DEFAULT_PACK_ID, getPack } from "./packs.js";
+import { SLOTS, PACKS, DEFAULT_PACK_ID, getPack, getHitVelocity } from "./packs.js";
 
 const SETTINGS_KEY = "musicbox:pads-settings";
 
@@ -27,7 +27,8 @@ export class PadsView {
   constructor(container) {
     this.container = container;
     this.settings = this.#loadSettings();
-    this.drums = null;
+    this.loader = new PackLoader();
+    this.loadFailed = false;
     this.pack = getPack(this.settings.pack);
     this.#build();
     this.#loadPack(this.pack);
@@ -109,7 +110,7 @@ export class PadsView {
       opt.dataset.pack = pack.id;
       this.packSelect.appendChild(opt);
     }
-    this.packSelect.value = this.settings.pack;
+    this.packSelect.value = this.pack.id;
 
     this.grid = new PadGrid(view.querySelector("#pad-grid-wrap"), {
       onHit: (slotIndex) => this.#hit(slotIndex),
@@ -132,7 +133,8 @@ export class PadsView {
     q("#volume-btn").dataset.tooltip = t("tooltipVolume");
     q("#settings-btn").dataset.tooltip = t("tooltipSettings");
     q("#loading-title").textContent = t("loadingPack");
-    this.startBtn.textContent = t("startPlaying");
+    this.startBtn.textContent = t(this.loadFailed ? "retrySounds" : "startPlaying");
+    if (this.loadFailed) this.loadingCount.textContent = t("loadSoundsFailed");
     q("[data-i18n-title]").textContent = t("settingsTitle");
     for (const el of this.container.querySelectorAll("[data-s]")) {
       el.textContent = t(el.dataset.s);
@@ -171,6 +173,10 @@ export class PadsView {
 
     this.startBtn.addEventListener("click", () => {
       unlockAudio();
+      if (this.loadFailed) {
+        this.#loadPack(this.pack);
+        return;
+      }
       this.loadingEl.classList.add("hidden");
     });
   }
@@ -206,44 +212,46 @@ export class PadsView {
 
   // ---------- audio ----------
 
-  async #loadPack(pack) {
+  #loadPack(pack) {
     this.pack = pack;
-    this.drums = null;
+    this.loadFailed = false;
     setMasterVolume(this.settings.volume);
-    this.loadingEl.classList.remove("hidden");
+    this.loadingEl.classList.remove('hidden');
     this.startBtn.disabled = true;
-    this.progressFill.style.width = "0%";
-    this.loadingCount.textContent = "";
-    const drums = await createDrums({
-      pack,
-      onLoadProgress: ({ loaded, total }) => {
-        const pct = total ? (loaded / total) * 100 : 0;
-        this.progressFill.style.width = `${pct}%`;
-        this.loadingCount.textContent = t("samplesReady", loaded, total);
-        if (loaded > 0) this.startBtn.disabled = false;
-        if (loaded >= total) {
-          setTimeout(() => this.loadingEl.classList.add("hidden"), 400);
-        }
+    this.startBtn.textContent = t('startPlaying');
+    this.progressFill.style.width = '0%';
+    this.loadingCount.textContent = '';
+    this.recordBar.stopPlayback();
+    this.loader.load(pack, {
+      progress: ({ loaded, total }) => {
+        this.progressFill.style.width = `${total ? (loaded / total) * 100 : 0}%`;
+        this.loadingCount.textContent = t('samplesReady', loaded, total);
+      },
+      ready: () => {
+        this.startBtn.disabled = false;
+        this.loadingEl.classList.add('hidden');
+      },
+      failed: () => {
+        this.loadFailed = true;
+        this.loadingCount.textContent = t('loadSoundsFailed');
+        this.startBtn.textContent = t('retrySounds');
+        this.startBtn.disabled = false;
       },
     });
-    if (this.pack !== pack) return; // a newer pack switch won the race
-    this.drums = drums;
-    // The ready promise resolves when the instrument json is in; samples keep
-    // streaming after that, so the overlay stays until the first sample lands.
-    await drums.load;
-    if (this.pack === pack) this.startBtn.disabled = false;
   }
 
   #hit(slotIndex) {
-    if (!this.drums) return;
+    const instrument = this.loader.current;
+    if (!instrument) return;
     unlockAudio();
     markTouch();
     this.recordBar.notifyHit(slotIndex);
     const sample = this.pack.samples[slotIndex];
-    if (sample) this.drums.start({ note: sample, velocity: 100 });
+    if (sample) instrument.start({ note: sample, velocity: getHitVelocity(this.pack, slotIndex) });
   }
 
   destroy() {
+    this.loader.clear();
     this.grid?.destroy();
     this.recordBar?.destroy();
     document.removeEventListener("pointerdown", this._onDocPointerDown);

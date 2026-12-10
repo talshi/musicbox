@@ -23,7 +23,7 @@
     // scheduler injected. An earlier version rebuilt the wiring by hand and
     // missed a real createDrums signature bug that shipped live; never go
     // back to that.
-    import { PACKS } from "../src/pads/packs.js";
+    import { PACKS, getHitVelocity } from "../src/pads/packs.js";
     import { createDrums } from "../src/audio/engine.js";
 
     const GAP = 0.4; // seconds between pad hits
@@ -64,7 +64,7 @@
       });
       await drums.load;
       pack.samples.forEach((note, i) =>
-        drums.start({ note, velocity: 100, time: i * GAP })
+        drums.start({ note, velocity: getHitVelocity(pack, i), time: i * GAP })
       );
       const buffer = await ctx.startRendering();
       const data = buffer.getChannelData(0);

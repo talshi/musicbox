@@ -80,6 +80,10 @@ export class RecordBar {
     this.timers.push(setTimeout(() => this.#stopPlayback(), take.durationMs + 150));
   }
 
+  stopPlayback() {
+    if (this.state === 'playing') this.#stopPlayback();
+  }
+
   #stopPlayback() {
     for (const id of this.timers) clearTimeout(id);
     this.timers = [];

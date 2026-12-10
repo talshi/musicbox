@@ -31,6 +31,8 @@ export class PianoView {
     this.container = container;
     this.settings = this.#loadSettings();
     this.sustain = false;
+    this.audioReady = false;
+    this.loadFailed = false;
     this.heldNotes = new Map(); // midi → stop function (notes currently sounding)
     this.sustainedNotes = new Map(); // midi → stop function (key up, pedal down)
 
@@ -158,7 +160,8 @@ export class PianoView {
     q("#sustain-btn").dataset.tooltip = t("tooltipSustain");
     q("#settings-btn").dataset.tooltip = t("tooltipSettings");
     q("#loading-title").textContent = t("loadingSamples");
-    this.startBtn.textContent = t("startPlaying");
+    this.startBtn.textContent = t(this.loadFailed ? "retrySounds" : "startPlaying");
+    if (this.loadFailed) this.loadingCount.textContent = t("loadSoundsFailed");
     q("[data-i18n-title]").textContent = t("settingsTitle");
     for (const el of this.container.querySelectorAll("[data-s]")) {
       el.textContent = t(el.dataset.s);
@@ -180,11 +183,12 @@ export class PianoView {
     view.querySelector("#volume-btn").addEventListener("click", () => {
       this.volumePop.hidden = !this.volumePop.hidden;
     });
-    document.addEventListener("pointerdown", (e) => {
+    this._onDocPointerDown = (e) => {
       if (!this.volumePop.hidden && !e.target.closest("#volume-pop, #volume-btn")) {
         this.volumePop.hidden = true;
       }
-    });
+    };
+    document.addEventListener("pointerdown", this._onDocPointerDown);
 
     this.sustainBtn.addEventListener("click", () => this.#setSustain(!this.sustain));
     this._onSpaceDown = (e) => {
@@ -206,6 +210,10 @@ export class PianoView {
 
     this.startBtn.addEventListener("click", () => {
       unlockAudio();
+      if (this.loadFailed) {
+        this.#initAudio();
+        return;
+      }
       this.loadingEl.classList.add("hidden");
     });
   }
@@ -286,24 +294,39 @@ export class PianoView {
 
   // ---------- audio ----------
 
-  async #initAudio() {
+  #initAudio() {
     setMasterVolume(this.settings.volume);
-    this.piano = createPiano({
+    this.piano?.dispose();
+    this.audioReady = false;
+    this.loadFailed = false;
+    this.startBtn.disabled = true;
+    this.startBtn.textContent = t('startPlaying');
+    this.progressFill.style.width = '0%';
+    this.loadingCount.textContent = '';
+    const piano = this.piano = createPiano({
       onLoadProgress: ({ loaded, total }) => {
-        const pct = total ? (loaded / total) * 100 : 0;
-        this.progressFill.style.width = `${pct}%`;
-        this.loadingCount.textContent = t("samplesReady", loaded, total);
-        if (loaded > 0) this.startBtn.disabled = false; // playable from the first sample
-        if (loaded >= total) {
-          // All samples in: fade the overlay away on its own.
-          setTimeout(() => this.loadingEl.classList.add("hidden"), 400);
-        }
+        if (this.piano !== piano) return;
+        this.progressFill.style.width = `${total ? (loaded / total) * 100 : 0}%`;
+        this.loadingCount.textContent = t('samplesReady', loaded, total);
       },
     });
-    setReverbMix(this.piano, this.settings.reverb);
+    setReverbMix(piano, this.settings.reverb);
+    piano.load.then(() => {
+      if (this.piano !== piano) return;
+      this.audioReady = true;
+      this.startBtn.disabled = false;
+      this.loadingEl.classList.add('hidden');
+    }).catch(() => {
+      if (this.piano !== piano) return;
+      this.loadFailed = true;
+      this.loadingCount.textContent = t('loadSoundsFailed');
+      this.startBtn.textContent = t('retrySounds');
+      this.startBtn.disabled = false;
+    });
   }
 
   #noteOn(midi, velocity) {
+    if (!this.audioReady) return;
     unlockAudio();
     markTouch();
     const v = this.settings.velocityByTouch ? velocity : 96;
@@ -347,6 +370,12 @@ export class PianoView {
 
   /** Remove window-level listeners when switching tabs. */
   destroy() {
+    clearTimeout(this._latencyTimer);
+    document.removeEventListener("pointerdown", this._onDocPointerDown);
+    this.piano?.dispose();
+    this.piano = null;
+    this.heldNotes.clear();
+    this.sustainedNotes.clear();
     window.removeEventListener("keydown", this._onSpaceDown);
     window.removeEventListener("keyup", this._onSpaceUp);
     this.keyboard?.destroy();

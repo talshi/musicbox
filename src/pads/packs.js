@@ -77,6 +77,9 @@ export const PACKS = [
     he: "רוק",
     en: "Rock",
     local: "samples/rock", // SM Drums (public domain)
+    // The original first-120 ms RMS puts the toms 5-7 dB over the snare and
+    // hi-hats 9-12 dB under it. Trim without flattening the kit's dynamics.
+    hitVelocities: { 'tom-low': 84, 'tom-mid': 79, 'tom-hi': 82, 'hh-closed': 119, 'hh-open': 112 },
     samples: LOCAL_SLOTS,
   },
   {
@@ -104,4 +107,9 @@ export const DEFAULT_PACK_ID = "electronic";
 
 export function getPack(id) {
   return PACKS.find((p) => p.id === id) ?? PACKS[0];
+}
+
+/** Standard touch level, with small per-pack trims independent of the artwork. */
+export function getHitVelocity(pack, slotIndex) {
+  return pack.hitVelocities?.[SLOTS[slotIndex]?.id] ?? 100;
 }

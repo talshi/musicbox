@@ -55,6 +55,18 @@ export function markTouch() {
   lastTouchPerf = performance.now();
 }
 
+// smplr's cache can retain non-200 responses. Evict an error response so
+// a retry can actually reach the server and expose the failure to the view.
+const sampleStorage = CacheStorage();
+const checkedSamples = {
+  async fetch(url) {
+    const response = await sampleStorage.fetch(url);
+    if (response.ok) return response;
+    try { await (await caches.open('smplr')).delete(url); } catch { /* cache is optional */ }
+    throw new Error(`Sound download failed (${response.status})`);
+  },
+};
+
 function onNoteStart() {
   if (lastTouchPerf != null) {
     lastTouchToStartMs = Math.round(performance.now() - lastTouchPerf);
@@ -76,14 +88,14 @@ export function getLatencyInfo() {
 /**
  * Create the Salamander Grand Piano (via smplr's SplendidGrandPiano).
  * Samples stream from smpldsnds.github.io and are cached in CacheStorage,
- * so only the first visit downloads them. Notes can play as soon as the
- * first sample arrives; unloaded keys fall back to the nearest sample.
+ * so only the first visit downloads them. The view waits for decoding to
+ * finish before enabling playback.
  */
 export function createPiano({ onLoadProgress } = {}) {
   const ctx = getContext();
   const piano = SplendidGrandPiano(ctx, {
     destination: masterGain,
-    storage: CacheStorage(),
+    storage: checkedSamples,
     onStart: onNoteStart,
     onLoadProgress,
   });
@@ -121,7 +133,7 @@ export async function createDrums({
   return DrumMachine(ctx, {
     instrument,
     destination: destination ?? (context ? undefined : masterGain),
-    storage: CacheStorage(),
+    storage: checkedSamples,
     onStart: onNoteStart,
     onLoadProgress,
     scheduler,

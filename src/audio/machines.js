@@ -41,7 +41,10 @@ export function localPackInstrument(pack, baseHref = new URL("../../", import.me
 
 export function fetchMachineInstrument(name) {
   if (!instrumentCache.has(name)) {
-    instrumentCache.set(name, loadInstrument(name));
+    instrumentCache.set(name, loadInstrument(name).catch(error => {
+      instrumentCache.delete(name); // a retry must not reuse a rejected promise
+      throw error;
+    }));
   }
   return instrumentCache.get(name);
 }

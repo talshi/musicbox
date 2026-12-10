@@ -1,7 +1,8 @@
 // MusicBox — take recorder: captures pad/kit hits as {t, slot} events with
 // millisecond offsets, and keeps finished takes in localStorage so they
 // survive reloads. Velocity is not recorded: both views play every hit at a
-// fixed 100 today. Recording is view-agnostic (slot indices), so a take made
+// fixed per-slot velocity for the current pack. Recording is view-agnostic
+// (slot indices), so a take made
 // on the pad grid replays on the visual kit and vice versa.
 
 const TAKES_KEY = "musicbox:takes";

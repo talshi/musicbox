@@ -1,21 +1,14 @@
-// MusicBox — drums view: a visual kit (Real Drum style) layered on the same
-// packs and engine as the pad grid. Each kit piece is a touch zone mapped to
-// one semantic slot; tapping it plays the pack's sample for that slot.
-//
-// Layout is spatial, so the stage stays dir=ltr inside the RTL page. Piece
-// rims reuse the slot colors from packs.js, keeping the color language the
-// pads established. The pack selector shares the pads settings key, so the
-// kit and the pads always play the same pack.
-
+// MusicBox: visual kit backed by the same sound packs as the pad grid.
 import { t } from "../i18n.js";
 import { ICONS } from "../ui/icons.js";
 import {
-  createDrums,
   setMasterVolume,
   unlockAudio,
   markTouch,
 } from "../audio/engine.js";
-import { SLOTS, PACKS, DEFAULT_PACK_ID, getPack } from "../pads/packs.js";
+import { SLOTS, PACKS, DEFAULT_PACK_ID, getPack, getHitVelocity } from "../pads/packs.js";
+import { PIECES as KIT_PIECES, THEMES, renderKit } from "./kit-art.js";
+import { PackLoader } from "../audio/pack-loader.js";
 import { RecordBar } from "../ui/record-bar.js";
 
 // Same key the pads view uses, so pack + volume follow the user across views.
@@ -26,23 +19,15 @@ const DEFAULT_SETTINGS = {
   pack: DEFAULT_PACK_ID,
 };
 
-// Visual kit: which slot each piece plays, where it sits on the stage
-// (percentages of the stage box, which keeps a fixed 16:10 aspect), and
-// what it looks like ("cymbal" = gold radial, "drum" = shell with rim).
-// Stage coordinates are physical, left-to-right as the player sees the kit.
-// Keys reuse the pad grid's physical mapping (event.code, Hebrew-layout
-// safe): the same slot plays from the same key on both views.
-const KIT_PIECES = [
-  { slot: "hh-open", x: 20, y: 4, size: 17, kind: "cymbal", code: "KeyA", key: "A" },
-  { slot: "cowbell", x: 42, y: 0, size: 11, kind: "bell", code: "KeyE", key: "E" },
-  { slot: "cymbal", x: 66, y: 2, size: 24, kind: "cymbal", code: "KeyQ", key: "Q" },
-  { slot: "tom-hi", x: 35, y: 17, size: 17, kind: "drum", code: "KeyF", key: "F" },
-  { slot: "tom-mid", x: 56, y: 22, size: 17, kind: "drum", code: "KeyD", key: "D" },
-  { slot: "hh-closed", x: 2, y: 32, size: 20, kind: "cymbal", code: "KeyV", key: "V" },
-  { slot: "snare", x: 13, y: 58, size: 23, kind: "drum", code: "KeyX", key: "X" },
-  { slot: "kick", x: 40, y: 52, size: 26, kind: "drum", bass: true, code: "KeyZ", key: "Z" },
-  { slot: "tom-low", x: 68, y: 56, size: 24, kind: "drum", code: "KeyS", key: "S" },
-];
+const THEME_KEY = 'musicbox:drum-theme';
+
+function loadTheme() {
+  try {
+    return THEMES.find(theme => theme.id === localStorage.getItem(THEME_KEY))?.id ?? THEMES[0].id;
+  } catch {
+    return THEMES[0].id;
+  }
+}
 
 const slotById = Object.fromEntries(SLOTS.map((s) => [s.id, s]));
 
@@ -50,7 +35,10 @@ export class DrumsView {
   constructor(container) {
     this.container = container;
     this.settings = this.#loadSettings();
-    this.drums = null;
+    this.theme = loadTheme();
+    this.hitTimers = new Map();
+    this.loader = new PackLoader();
+    this.loadFailed = false;
     this.pack = getPack(this.settings.pack);
     this.#build();
     this.#loadPack(this.pack);
@@ -75,12 +63,10 @@ export class DrumsView {
     const view = document.createElement("section");
     view.className = "drums-view";
     const pieces = KIT_PIECES.map((p, i) => {
-      const slot = slotById[p.slot];
+      const bounds = `--x:${(p.x - p.rx) / 10}%;--y:${(p.y - p.ry) / 6.25}%;--w:${2 * p.rx / 10}%;--h:${2 * p.ry / 6.25}%`;
       return `
-        <button class="kit-piece kit-${p.kind}${p.bass ? " kit-bass" : ""}"
-                data-piece="${i}"
-                style="--x:${p.x}; --y:${p.y}; --size:${p.size}; --pad-color:${slot.color}"
-                aria-label="">
+        <button type="button" class="kit-piece${p.kind === 'bell' ? ' kit-piece-bell' : ''}"
+                data-piece="${i}" style="${bounds}" aria-label="">
           <span class="kit-badge">${p.key}</span>
           <span class="kit-label" data-slot="${p.slot}"></span>
         </button>`;
@@ -89,13 +75,14 @@ export class DrumsView {
       <div class="piano-toolbar">
         <button class="icon-btn" id="volume-btn" data-tooltip="">${ICONS.volume}</button>
         <div class="spacer"></div>
+        <label class="kit-theme"><span data-s="settingKitTheme"></span><select id="kit-theme-select" aria-label=""></select></label>
         <button class="icon-btn" id="settings-btn" data-tooltip="">${ICONS.settings}</button>
       </div>
       <div class="volume-pop" id="volume-pop" hidden>
         <input type="range" id="volume-slider" min="0" max="1" step="0.01" />
       </div>
       <div class="kit-stage-wrap">
-        <div class="kit-stage" id="kit-stage" dir="ltr">${pieces}</div>
+        <div class="kit-stage" id="kit-stage" dir="ltr"><div class="kit-art-host">${renderKit(this.theme)}</div>${pieces}</div>
       </div>
       <div class="loading-overlay" id="loading">
         <div class="title" id="loading-title"></div>
@@ -131,19 +118,35 @@ export class DrumsView {
     this.sheet = view.querySelector("#settings-sheet");
     this.packSelect = view.querySelector("#pack-select");
     this.stage = view.querySelector("#kit-stage");
+    this.art = view.querySelector(".kit-art-host");
+    this.themeSelect = view.querySelector("#kit-theme-select");
+    for (const theme of THEMES) this.themeSelect.append(new Option('', theme.id));
+    this.themeSelect.value = this.theme;
+    this.themeSelect.addEventListener('change', () => {
+      this.theme = this.themeSelect.value;
+      this.art.innerHTML = renderKit(this.theme);
+      try { localStorage.setItem(THEME_KEY, this.theme); } catch { /* still works for this visit */ }
+    });
 
     for (const pack of PACKS) {
       const opt = document.createElement("option");
       opt.value = pack.id;
       this.packSelect.appendChild(opt);
     }
-    this.packSelect.value = this.settings.pack;
+    this.packSelect.value = this.pack.id;
 
     this.stage.addEventListener("pointerdown", (e) => {
       const piece = e.target.closest(".kit-piece");
-      if (!piece) return;
+      if (!piece || e.button !== 0) return;
       e.preventDefault();
       this.#hit(piece);
+    });
+
+    // Pointer hits play on contact. Keyboard and assistive-technology clicks
+    // (detail 0) provide the same action without doubling pointer triggers.
+    this.stage.addEventListener('click', e => {
+      const piece = e.target.closest('.kit-piece');
+      if (piece && e.detail === 0) this.#hit(piece);
     });
 
     this.recordBar = new RecordBar(view.querySelector(".piano-toolbar"), {
@@ -165,12 +168,18 @@ export class DrumsView {
     q("#volume-btn").dataset.tooltip = t("tooltipVolume");
     q("#settings-btn").dataset.tooltip = t("tooltipSettings");
     q("#loading-title").textContent = t("loadingPack");
-    this.startBtn.textContent = t("startPlaying");
+    this.startBtn.textContent = t(this.loadFailed ? "retrySounds" : "startPlaying");
+    if (this.loadFailed) this.loadingCount.textContent = t("loadSoundsFailed");
     q("[data-i18n-title]").textContent = t("settingsTitle");
     for (const el of this.container.querySelectorAll("[data-s]")) {
       el.textContent = t(el.dataset.s);
     }
     const lang = document.documentElement.lang;
+    this.themeSelect.setAttribute('aria-label', t('settingKitTheme'));
+    for (const option of this.themeSelect.options) {
+      const theme = THEMES.find(item => item.id === option.value);
+      option.textContent = lang === 'he' ? theme.he : theme.en;
+    }
     q("#lang-select").value = lang;
     for (const opt of this.packSelect.options) {
       const pack = getPack(opt.value);
@@ -211,6 +220,10 @@ export class DrumsView {
 
     this.startBtn.addEventListener("click", () => {
       unlockAudio();
+      if (this.loadFailed) {
+        this.#loadPack(this.pack);
+        return;
+      }
       this.loadingEl.classList.add("hidden");
     });
   }
@@ -228,43 +241,50 @@ export class DrumsView {
 
   // ---------- audio ----------
 
-  async #loadPack(pack) {
+  #loadPack(pack) {
     this.pack = pack;
-    this.drums = null;
+    this.loadFailed = false;
     setMasterVolume(this.settings.volume);
-    this.loadingEl.classList.remove("hidden");
+    this.loadingEl.classList.remove('hidden');
     this.startBtn.disabled = true;
-    this.progressFill.style.width = "0%";
-    this.loadingCount.textContent = "";
-    const drums = await createDrums({
-      pack,
-      onLoadProgress: ({ loaded, total }) => {
-        const pct = total ? (loaded / total) * 100 : 0;
-        this.progressFill.style.width = `${pct}%`;
-        this.loadingCount.textContent = t("samplesReady", loaded, total);
-        if (loaded > 0) this.startBtn.disabled = false;
-        if (loaded >= total) {
-          setTimeout(() => this.loadingEl.classList.add("hidden"), 400);
-        }
+    this.startBtn.textContent = t('startPlaying');
+    this.progressFill.style.width = '0%';
+    this.loadingCount.textContent = '';
+    this.recordBar.stopPlayback();
+    this.loader.load(pack, {
+      progress: ({ loaded, total }) => {
+        this.progressFill.style.width = `${total ? (loaded / total) * 100 : 0}%`;
+        this.loadingCount.textContent = t('samplesReady', loaded, total);
+      },
+      ready: () => {
+        this.startBtn.disabled = false;
+        this.loadingEl.classList.add('hidden');
+      },
+      failed: () => {
+        this.loadFailed = true;
+        this.loadingCount.textContent = t('loadSoundsFailed');
+        this.startBtn.textContent = t('retrySounds');
+        this.startBtn.disabled = false;
       },
     });
-    if (this.pack !== pack) return; // a newer pack switch won the race
-    this.drums = drums;
-    await drums.load;
-    if (this.pack === pack) this.startBtn.disabled = false;
   }
 
   #hit(piece) {
-    if (!this.drums) return;
+    const instrument = this.loader.current;
+    if (!instrument) return;
     unlockAudio();
     markTouch();
     const def = KIT_PIECES[Number(piece.dataset.piece)];
     const sampleIndex = SLOTS.findIndex((s) => s.id === def.slot);
     this.recordBar.notifyHit(sampleIndex);
     const sample = this.pack.samples[sampleIndex];
-    if (sample) this.drums.start({ note: sample, velocity: 100 });
+    if (sample) instrument.start({ note: sample, velocity: getHitVelocity(this.pack, sampleIndex) });
     piece.classList.add("hit");
-    setTimeout(() => piece.classList.remove("hit"), 110);
+    clearTimeout(this.hitTimers.get(piece));
+    this.hitTimers.set(piece, setTimeout(() => {
+      piece.classList.remove('hit');
+      this.hitTimers.delete(piece);
+    }, 100));
   }
 
   #bindKeyboard() {
@@ -280,7 +300,10 @@ export class DrumsView {
   }
 
   destroy() {
+    this.loader.clear();
     this.recordBar?.destroy();
+    for (const timer of this.hitTimers.values()) clearTimeout(timer);
+    this.hitTimers.clear();
     document.removeEventListener("pointerdown", this._onDocPointerDown);
     window.removeEventListener("keydown", this._onKeyDown);
   }

@@ -793,125 +793,68 @@ body {
 .kit-stage {
   position: relative;
   width: min(100%, calc((100dvh - 130px) * 1.6));
-  max-width: 900px;
+  max-width: 1020px;
   aspect-ratio: 16 / 10;
   margin: auto;
+  isolation: isolate;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #221e25;
+  box-shadow: 0 15px 34px #0006, 0 0 0 1px #fff2;
+  touch-action: none;
 }
 
+.kit-art-host, .kit-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.kit-theme { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-dim); }
+.kit-theme select {
+  min-height: 38px;
+  max-width: 145px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
 .kit-piece {
   position: absolute;
-  left: calc(var(--x) * 1%);
-  top: calc(var(--y) * 1%);
-  width: calc(var(--size) * 1%);
-  aspect-ratio: 1;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
   border-radius: 50%;
-  border: none;
+  border: 0;
   padding: 0;
+  background: transparent;
   cursor: pointer;
   touch-action: none;
   user-select: none;
-  transition: transform 70ms ease, filter 70ms ease;
 }
-
+.kit-piece-bell { border-radius: 19%; }
+.kit-piece:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
 .kit-piece.hit {
-  transform: scale(1.08);
-  filter: brightness(1.45);
+  background: radial-gradient(ellipse, #ffedaa55, #fff0 74%);
+  box-shadow: inset 0 0 0 2px #fff9dc9c;
 }
-
-/* Cymbals: gold radial with a darker edge, like hammered brass. */
-.kit-cymbal {
-  background: radial-gradient(circle at 38% 34%,
-      #ffe9a8 0%, #f0c85a 38%, #c99a2e 72%, #8a651c 100%);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5),
-    inset 0 -3px 6px rgba(90, 60, 5, 0.55);
-  border: 2px solid #6e5217;
-}
-
-/* Cowbell: a small dark-metal rounded square. */
-.kit-bell {
-  border-radius: 22%;
-  background: linear-gradient(160deg, #d7dde5 0%, #9aa4b0 45%, #5c656f 100%);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5),
-    inset 0 -2px 4px rgba(30, 34, 40, 0.6);
-  border: 2px solid #454c55;
-}
-
-/* Drums: shell ring in the slot color, skin head inside. The kick gets a
-   port hole like a real bass drum. */
-.kit-drum {
-  background:
-    radial-gradient(circle,
-      #e9e4d8 0%, #e9e4d8 55%,
-      color-mix(in srgb, var(--pad-color, #8a94a6) 85%, #000) 57%,
-      color-mix(in srgb, var(--pad-color, #8a94a6) 60%, #000) 78%,
-      #1c1f26 100%);
-  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.55);
-  border: 1px solid #10131a;
-}
-
-.kit-bass::after {
-  content: "";
+.kit-label, .kit-badge {
   position: absolute;
-  left: 62%;
-  top: 64%;
-  width: 16%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #14161c;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
-}
-
-/* Instrument name under each piece. */
-.kit-badge {
-  position: absolute;
-  bottom: 8%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 12px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.85);
-  background: rgba(0, 0, 0, 0.35);
-  border-radius: 6px;
-  padding: 1px 7px;
   pointer-events: none;
-  z-index: 3;
-}
-
-
-.kit-label {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 12px;
-  color: var(--text-dim);
+  border-radius: 8px;
+  background: #15131bda;
+  color: #fff;
+  font-size: clamp(9px, 1.35vw, 12px);
+  font-weight: 600;
   white-space: nowrap;
-  pointer-events: none;
-  z-index: 3;
-  /* stays readable where a label lands on another piece's rim */
-  text-shadow: 0 1px 3px var(--bg), 0 0 6px var(--bg);
 }
-
-@media (max-width: 700px) {
-  .kit-badge {
-  position: absolute;
-  bottom: 8%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 12px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.85);
-  background: rgba(0, 0, 0, 0.35);
-  border-radius: 6px;
-  padding: 1px 7px;
-  pointer-events: none;
-  z-index: 3;
+.kit-label { left: 50%; top: 64%; transform: translateX(-50%); padding: 3px 7px; }
+.kit-badge { left: 50%; bottom: 44%; transform: translateX(-50%); padding: 2px 5px; opacity: 0; }
+@media (hover: hover) {
+  .kit-piece:hover .kit-badge, .kit-piece:focus-visible .kit-badge { opacity: 1; }
 }
-
-
-.kit-label {
-    font-size: 11px;
-  }
+@media (max-width: 490px) {
+  .kit-theme > span { display: none; }
+  .kit-theme select { max-width: 103px; }
+  .kit-label { padding: 2px 3px; }
 }
 
 /* Version stamp at the bottom of the side nav. */
