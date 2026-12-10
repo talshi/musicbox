@@ -819,6 +819,38 @@ body {
   touch-action: none;
   user-select: none;
 }
+/* Reflect the artwork and move each hit target to its reflected coordinate.
+   The button contents, keyboard shortcuts and sample routing stay unchanged. */
+.kit-mirrored .kit-art { transform: scaleX(-1); }
+.kit-mirrored .kit-piece { left: calc(100% - var(--x) - var(--w)); }
+/* A separate latched pedal keeps hi-hat strikes immediate. */
+.kit-hat-toggle {
+  position: absolute;
+  left: 17.4%;
+  top: 51%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 4px 9px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #ffffff70;
+  border-radius: 10px;
+  background: #282630;
+  color: #fff;
+  box-shadow: 0 3px 7px #0008;
+  font: 600 12px var(--font);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.kit-hat-toggle[aria-pressed=true] { background: #574127; border-color: #f7ce86; }
+.kit-hat-lamp { width: 6px; height: 6px; border-radius: 50%; background: #9e99a9; }
+.kit-hat-open .kit-hat-bottom { transform: translateY(7px); }
+.kit-hat-toggle[aria-pressed=true] .kit-hat-lamp { background: #ffd88e; }
+.kit-mirrored .kit-hat-toggle { left: 82.6%; }
 .kit-piece-bell { border-radius: 19%; }
 .kit-piece:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
 .kit-piece.hit {

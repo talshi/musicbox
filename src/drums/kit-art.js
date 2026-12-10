@@ -12,9 +12,8 @@ export const PIECES = [
   { slot: 'tom-hi', x: 380, y: 235, rx: 86, ry: 68, kind: 'drum', code: 'KeyF', key: 'F' },
   { slot: 'tom-mid', x: 591, y: 252, rx: 91, ry: 73, kind: 'drum', code: 'KeyD', key: 'D' },
   { slot: 'snare', x: 243, y: 431, rx: 103, ry: 83, kind: 'snare', code: 'KeyX', key: 'X' },
-  { slot: 'hh-open', x: 182, y: 127, rx: 118, ry: 75, kind: 'cymbal', code: 'KeyA', key: 'A' },
+  { slot: 'hi-hat', x: 174, y: 171, rx: 128, ry: 85, kind: 'cymbal', key: 'A / V' },
   { slot: 'cymbal', x: 790, y: 136, rx: 163, ry: 94, kind: 'cymbal', code: 'KeyQ', key: 'Q' },
-  { slot: 'hh-closed', x: 118, y: 290, rx: 91, ry: 66, kind: 'cymbal', code: 'KeyV', key: 'V' },
   { slot: 'cowbell', x: 481, y: 131, rx: 50, ry: 35, kind: 'bell', code: 'KeyE', key: 'E' },
 ];
 
@@ -52,7 +51,7 @@ function drum({ x, y, rx, ry, kind }) {
 function cymbal({ x, y, rx, ry, slot }) {
   return `<g>
     ${ellipse(x + 6, y + 12, rx, ry, 'fill="#0b0910" opacity=".55" filter="url(#kit-shadow)"')}
-    ${slot === 'hh-closed' ? ellipse(x, y + 7, rx, ry, 'fill="#483625" stroke="#ab8350" stroke-width="3"') : ''}
+    ${slot === 'hi-hat' ? ellipse(x, y + 9, rx, ry, 'class="kit-hat-bottom" fill="#483625" stroke="#ab8350" stroke-width="3"') : ''}
     ${ellipse(x, y, rx, ry, 'fill="url(#kit-brass)" stroke="#4c3728" stroke-width="3"')}
     ${Array.from({ length: 23 }, (_, i) => {
       const n = .30 + i * .029;
@@ -84,7 +83,7 @@ export function renderKit(themeId) {
     <path d="M125 62H876L973 592H28z" fill="url(#kit-weave)"/>
     ${ellipse(280, 156, 450, 220, 'fill="url(#kit-lit)"')}
     ${ellipse(880, 445, 420, 250, 'fill="url(#kit-lit)"')}
-    ${stand(182, 127, 209)}${stand(790, 136, 304)}${stand(118, 290, 395)}${stand(243, 431, 539)}${stand(804, 444, 555)}${stand(481, 134, 328)}
+    ${stand(174, 171, 306)}${stand(790, 136, 304)}${stand(243, 431, 539)}${stand(804, 444, 555)}${stand(481, 134, 328)}
     <path d="M485 488h30l13 91h-56z" fill="#211d24" stroke="url(#kit-chrome)" stroke-width="4"/>
     <path d="M489 519h22m-23 10h24m-25 10h26m-27 10h28m-29 10h30" stroke="#6f6972" stroke-width="3"/>
     ${PIECES.map(p => p.kind === 'cymbal' ? cymbal(p) : p.kind === 'bell'

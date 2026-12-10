@@ -20,6 +20,12 @@ const DEFAULT_SETTINGS = {
 };
 
 const THEME_KEY = 'musicbox:drum-theme';
+const LAYOUT_KEY = 'musicbox:drum-layout';
+
+function loadLayout() {
+  try { return localStorage.getItem(LAYOUT_KEY) === 'right' ? 'right' : 'left'; }
+  catch { return 'left'; }
+}
 
 function loadTheme() {
   try {
@@ -29,6 +35,14 @@ function loadTheme() {
   }
 }
 
+const HAT_KEY = 'musicbox:drum-hat-open';
+const HAT_SHORTCUTS = { KeyA: 'hh-open', KeyV: 'hh-closed' };
+
+function loadHatState() {
+  try { return localStorage.getItem(HAT_KEY) === 'true'; }
+  catch { return false; }
+}
+
 const slotById = Object.fromEntries(SLOTS.map((s) => [s.id, s]));
 
 export class DrumsView {
@@ -36,6 +50,8 @@ export class DrumsView {
     this.container = container;
     this.settings = this.#loadSettings();
     this.theme = loadTheme();
+    this.layout = loadLayout();
+    this.hatOpen = loadHatState();
     this.hitTimers = new Map();
     this.expanded = false;
     this.loader = new PackLoader();
@@ -67,7 +83,7 @@ export class DrumsView {
       const bounds = `--x:${(p.x - p.rx) / 10}%;--y:${(p.y - p.ry) / 6.25}%;--w:${2 * p.rx / 10}%;--h:${2 * p.ry / 6.25}%`;
       return `
         <button type="button" class="kit-piece${p.kind === 'bell' ? ' kit-piece-bell' : ''}"
-                data-piece="${i}" style="${bounds}" aria-label="">
+                data-piece="${i}" style="${bounds}" data-slot="${p.slot}" aria-label="">
           <span class="kit-badge">${p.key}</span>
           <span class="kit-label" data-slot="${p.slot}"></span>
         </button>`;
@@ -83,7 +99,9 @@ export class DrumsView {
         <input type="range" id="volume-slider" min="0" max="1" step="0.01" />
       </div>
       <div class="kit-stage-wrap">
-        <div class="kit-stage" id="kit-stage" dir="ltr"><div class="kit-art-host">${renderKit(this.theme)}</div>${pieces}</div>
+        <div class="kit-stage" id="kit-stage" dir="ltr"><div class="kit-art-host">${renderKit(this.theme)}</div>${pieces}
+          <button type="button" class="kit-hat-toggle" aria-pressed="false"><span class="kit-hat-lamp" aria-hidden="true"></span><span class="kit-hat-text"></span></button>
+        </div>
       </div>
       <div class="kit-rotate-hint" data-s="rotateForDrums"></div>
       <div class="loading-overlay" id="loading">
@@ -102,6 +120,13 @@ export class DrumsView {
           <div class="setting-row">
             <label class="setting-name" for="kit-theme-select" data-s="settingKitTheme"></label>
             <select id="kit-theme-select"></select>
+          </div>
+          <div class="setting-row">
+            <label class="setting-name" for="kit-layout-select" data-s="settingKitLayout"></label>
+            <select id="kit-layout-select">
+              <option value="left" data-s="kitLayoutLeft"></option>
+              <option value="right" data-s="kitLayoutRight"></option>
+            </select>
           </div>
           <div class="setting-row">
             <div class="setting-name" data-s="settingLanguage"></div>
@@ -127,6 +152,21 @@ export class DrumsView {
     this.expandBtn = view.querySelector("#kit-expand-btn");
     this.stage = view.querySelector("#kit-stage");
     this.art = view.querySelector(".kit-art-host");
+    this.hatButton = this.stage.querySelector('.kit-hat-toggle');
+    this.hatTarget = this.stage.querySelector('button[data-slot="hi-hat"]');
+    this.hatButton.addEventListener('click', () => {
+      this.hatOpen = !this.hatOpen;
+      try { localStorage.setItem(HAT_KEY, String(this.hatOpen)); } catch { /* works for this visit */ }
+      this.#syncHat();
+    });
+    this.stage.classList.toggle('kit-mirrored', this.layout === 'right');
+    this.layoutSelect = view.querySelector('#kit-layout-select');
+    this.layoutSelect.value = this.layout;
+    this.layoutSelect.addEventListener('change', () => {
+      this.layout = this.layoutSelect.value;
+      this.stage.classList.toggle('kit-mirrored', this.layout === 'right');
+      try { localStorage.setItem(LAYOUT_KEY, this.layout); } catch { /* works for this visit */ }
+    });
     this.themeSelect = view.querySelector("#kit-theme-select");
     for (const theme of THEMES) this.themeSelect.append(new Option('', theme.id));
     this.themeSelect.value = this.theme;
@@ -160,8 +200,8 @@ export class DrumsView {
     this.recordBar = new RecordBar(view.querySelector(".piano-toolbar"), {
       onPlaySlot: (slotIndex) => {
         const slot = SLOTS[slotIndex]?.id;
-        const piece = this.stage.querySelector(`[data-piece="${KIT_PIECES.findIndex((p) => p.slot === slot)}"]`);
-        if (piece) this.#hit(piece);
+        const piece = this.#pieceForSlot(slot);
+        if (piece) this.#hit(piece, slot);
       },
     });
 
@@ -198,12 +238,23 @@ export class DrumsView {
     }
     for (const label of this.container.querySelectorAll(".kit-label")) {
       const slot = slotById[label.dataset.slot];
-      label.textContent = lang === "he" ? slot.he : slot.en;
+      if (slot) label.textContent = lang === "he" ? slot.he : slot.en;
     }
-    for (const piece of this.container.querySelectorAll(".kit-piece")) {
+    this.#syncHat();
+    for (const piece of this.container.querySelectorAll(".kit-piece:not([data-slot=hi-hat])")) {
       const label = piece.querySelector(".kit-label");
       piece.setAttribute("aria-label", label.textContent);
     }
+  }
+
+  #syncHat() {
+    const state = t(this.hatOpen ? 'hatOpen' : 'hatClosed');
+    this.stage.classList.toggle('kit-hat-open', this.hatOpen);
+    this.hatButton.setAttribute('aria-pressed', String(this.hatOpen));
+    this.hatButton.setAttribute('aria-label', t('hatLatch'));
+    this.hatButton.querySelector('.kit-hat-text').textContent = state;
+    this.hatTarget.querySelector('.kit-label').textContent = t('hatName');
+    this.hatTarget.setAttribute('aria-label', `${t('hatName')} (${state})`);
   }
 
   #syncExpandButton() {
@@ -326,13 +377,20 @@ export class DrumsView {
     });
   }
 
-  #hit(piece) {
+  #pieceForSlot(slot) {
+    if (!slot) return null;
+    return slot === 'hh-open' || slot === 'hh-closed'
+      ? this.hatTarget : this.stage.querySelector(`button[data-slot="${slot}"]`);
+  }
+
+  #hit(piece, slot = piece.dataset.slot) {
     const instrument = this.loader.current;
     if (!instrument) return;
     unlockAudio();
     markTouch();
-    const def = KIT_PIECES[Number(piece.dataset.piece)];
-    const sampleIndex = SLOTS.findIndex((s) => s.id === def.slot);
+    const playedSlot = slot === 'hi-hat' ? (this.hatOpen ? 'hh-open' : 'hh-closed') : slot;
+    const sampleIndex = SLOTS.findIndex(s => s.id === playedSlot);
+    if (sampleIndex < 0) return;
     this.recordBar.notifyHit(sampleIndex);
     const sample = this.pack.samples[sampleIndex];
     if (sample) instrument.start({ note: sample, velocity: getHitVelocity(this.pack, sampleIndex) });
@@ -356,6 +414,12 @@ export class DrumsView {
         return;
       }
       if (event.repeat || event.target.matches("input, select, textarea")) return;
+      const hat = HAT_SHORTCUTS[event.code];
+      if (hat) {
+        event.preventDefault();
+        this.#hit(this.hatTarget, hat);
+        return;
+      }
       const index = KIT_PIECES.findIndex((p) => p.code === event.code);
       if (index === -1) return;
       event.preventDefault();
