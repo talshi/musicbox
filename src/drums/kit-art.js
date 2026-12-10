@@ -7,12 +7,12 @@ export const THEMES = [
 
 // Bounds are view-box units, not screen pixels. Order defines overlap.
 export const PIECES = [
-  { slot: 'kick', x: 500, y: 429, rx: 127, ry: 95, kind: 'kick', code: 'KeyZ', key: 'Z' },
+  { slot: 'kick', x: 500, y: 490, rx: 87, ry: 86, kind: 'kick', code: 'KeyZ', key: 'Z' },
   { slot: 'tom-low', x: 800, y: 451, rx: 122, ry: 99, kind: 'drum', code: 'KeyS', key: 'S' },
-  { slot: 'tom-hi', x: 380, y: 235, rx: 86, ry: 68, kind: 'drum', code: 'KeyF', key: 'F' },
-  { slot: 'tom-mid', x: 591, y: 252, rx: 91, ry: 73, kind: 'drum', code: 'KeyD', key: 'D' },
-  { slot: 'snare', x: 243, y: 431, rx: 103, ry: 83, kind: 'snare', code: 'KeyX', key: 'X' },
-  { slot: 'hi-hat', x: 174, y: 171, rx: 128, ry: 85, kind: 'cymbal', key: 'A / V' },
+  { slot: 'tom-hi', x: 350, y: 242, rx: 94, ry: 68, kind: 'drum', code: 'KeyF', key: 'F' },
+  { slot: 'tom-mid', x: 650, y: 248, rx: 94, ry: 70, kind: 'drum', code: 'KeyD', key: 'D' },
+  { slot: 'snare', x: 500, y: 343, rx: 108, ry: 60, kind: 'snare', code: 'KeyX', key: 'X' },
+  { slot: 'hi-hat', x: 174, y: 213, rx: 128, ry: 85, kind: 'cymbal', key: 'A / V' },
   { slot: 'cymbal', x: 790, y: 136, rx: 163, ry: 94, kind: 'cymbal', code: 'KeyQ', key: 'Q' },
   { slot: 'cowbell', x: 481, y: 131, rx: 50, ry: 35, kind: 'bell', code: 'KeyE', key: 'E' },
 ];
@@ -26,9 +26,8 @@ function stand(x, y, bottom) {
 }
 
 function drum({ x, y, rx, ry, kind }) {
-  const kick = kind === 'kick';
-  const body = kick ? 30 : kind === 'snare' ? 18 : 32;
-  const lugs = Array.from({ length: kick ? 12 : 9 }, (_, i) => i); // stable lug positions
+  const body = kind === 'snare' ? 18 : 32;
+  const lugs = Array.from({ length: 9 }, (_, i) => i); // stable lug positions
   return `<g>
     ${ellipse(x + 9, y + body + 9, rx + 11, ry + 6, 'fill="#0d0c10" opacity=".66" filter="url(#kit-shadow)"')}
     ${ellipse(x, y + body, rx, ry, 'fill="url(#kit-shell)" stroke="#171316" stroke-width="4"')}
@@ -38,13 +37,33 @@ function drum({ x, y, rx, ry, kind }) {
     ${ellipse(x, y + 1, rx - 8, ry - 9, 'fill="url(#kit-head)" stroke="#262329" stroke-width="2"')}
     ${ring(x, y, rx - 13, ry - 13, '#fff9e6', 1.4, .48)}
     ${ellipse(x - rx * .14, y - ry * .03, rx * .49, ry * .47, 'fill="url(#kit-scuff)"')}
-    ${kick ? ellipse(x + 68, y + 31, 15, 11, 'fill="#252126" stroke="#746a61" stroke-width="3"') : ''}
     ${lugs.map(i => {
       const a = (i / lugs.length) * 2 * Math.PI;
       const px = x + Math.cos(a) * (rx - 3), py = y + Math.sin(a) * (ry - 3);
       return `<circle cx="${px}" cy="${py}" r="3.8" fill="#312d35" stroke="#e9e4ea" stroke-width="1.3"/>`;
     }).join('')}
     <path d="M${x - rx * .72} ${y + ry * .64}q${rx * .71} ${ry * .51} ${rx * 1.45} 0" fill="none" stroke="#fff" opacity=".26" stroke-width="2"/>
+  </g>`;
+}
+
+function bassDrum({ x, y, rx, ry }) {
+  return `<g transform="translate(${x} ${y})">
+    ${ellipse(0, 82, 112, 19, 'fill="#0d0c10" opacity=".8" filter="url(#kit-shadow)"')}
+    <path d="M-65 36l-31 49m161-49 31 49" fill="none" stroke="url(#kit-chrome)" stroke-width="6" stroke-linecap="round"/>
+    ${ellipse(0, -15, rx, ry - 4, 'fill="url(#kit-shell)" stroke="#211c21" stroke-width="4"')}
+    ${ellipse(0, 0, rx, ry, 'fill="url(#kit-shell)" stroke="#1b151a" stroke-width="5"')}
+    ${ring(0, 0, rx - 6, ry - 5, '#e6b185', 2, .62)}
+    ${ellipse(0, 0, rx - 11, ry - 10, 'fill="url(#kit-kick-head)" stroke="#18161c" stroke-width="3"')}
+    ${ring(0, 0, rx - 15, ry - 14, '#c6bdaa', 1.4, .47)}
+    ${Array.from({ length: 10 }, (_, i) => {
+      const a = (i + .5) * Math.PI / 5;
+      const px = Math.sin(a) * (rx - 4), py = Math.cos(a) * (ry - 4);
+      return `<rect x="-2.5" y="-6" width="5" height="12" rx="2" fill="url(#kit-chrome)" stroke="#514b50" transform="translate(${px} ${py}) rotate(${-a * 180 / Math.PI})"/>`;
+    }).join('')}
+    <path d="M-15 72h30l10 48h-50z" fill="#211d24" stroke="url(#kit-chrome)" stroke-width="3.5"/>
+    <path d="M-12 84h24m-26 8h28m-30 8h32m-34 8h36" stroke="#777078" stroke-width="2.5"/>
+    <path d="M0 76V22" stroke="url(#kit-chrome)" stroke-width="4"/>
+    <rect x="-7" y="11" width="14" height="14" rx="4" fill="#e6dccb" stroke="#343039" stroke-width="2"/>
   </g>`;
 }
 
@@ -71,6 +90,7 @@ export function renderKit(themeId) {
       <radialGradient id="kit-lit"><stop stop-color="${theme.glow}" stop-opacity=".28"/><stop offset="1" stop-color="${theme.glow}" stop-opacity="0"/></radialGradient>
       <linearGradient id="kit-shell"><stop stop-color="${theme.dark}"/><stop offset=".32" stop-color="${theme.shell}"/><stop offset=".54" stop-color="${theme.shell}"/><stop offset="1" stop-color="${theme.dark}"/></linearGradient>
       <radialGradient id="kit-head" cx="40%" cy="26%" r="73%"><stop stop-color="${theme.head}"/><stop offset=".77" stop-color="${theme.head}"/><stop offset="1" stop-color="#5a505a"/></radialGradient>
+      <radialGradient id="kit-kick-head" cx="46%" cy="34%" r="68%"><stop stop-color="#514954"/><stop offset=".72" stop-color="#2b262d"/><stop offset="1" stop-color="#151318"/></radialGradient>
       <radialGradient id="kit-scuff"><stop stop-color="#6b554b" stop-opacity=".14"/><stop offset="1" stop-color="#827064" stop-opacity="0"/></radialGradient>
       <linearGradient id="kit-chrome" x2="28%" y2="100%"><stop stop-color="#f3ebde"/><stop offset=".25" stop-color="#6c6871"/><stop offset=".45" stop-color="#eae5e9"/><stop offset=".68" stop-color="#59535e"/><stop offset=".88" stop-color="#c4b8b5"/><stop offset="1" stop-color="#3a343d"/></linearGradient>
       <linearGradient id="kit-brass" x2="89%" y2="100%"><stop stop-color="${theme.shade}"/><stop offset=".21" stop-color="${theme.brass}"/><stop offset=".4" stop-color="#ffe6a5"/><stop offset=".56" stop-color="${theme.brass}"/><stop offset="1" stop-color="${theme.shade}"/></linearGradient>
@@ -83,10 +103,8 @@ export function renderKit(themeId) {
     <path d="M125 62H876L973 592H28z" fill="url(#kit-weave)"/>
     ${ellipse(280, 156, 450, 220, 'fill="url(#kit-lit)"')}
     ${ellipse(880, 445, 420, 250, 'fill="url(#kit-lit)"')}
-    ${stand(174, 171, 306)}${stand(790, 136, 304)}${stand(243, 431, 539)}${stand(804, 444, 555)}${stand(481, 134, 328)}
-    <path d="M485 488h30l13 91h-56z" fill="#211d24" stroke="url(#kit-chrome)" stroke-width="4"/>
-    <path d="M489 519h22m-23 10h24m-25 10h26m-27 10h28m-29 10h30" stroke="#6f6972" stroke-width="3"/>
-    ${PIECES.map(p => p.kind === 'cymbal' ? cymbal(p) : p.kind === 'bell'
+    ${stand(174, 213, 348)}${stand(790, 136, 304)}${stand(500, 343, 421)}${stand(804, 444, 555)}${stand(481, 134, 328)}
+    ${PIECES.map(p => p.kind === 'kick' ? bassDrum(p) : p.kind === 'cymbal' ? cymbal(p) : p.kind === 'bell'
       ? `<g><path d="M443 106h76l12 49-16 9h-72l-13-10z" fill="url(#kit-chrome)" stroke="#22202a" stroke-width="4"/><path d="M440 147h81l-6 11h-72z" fill="#211b24"/><path d="M448 111h67" fill="none" stroke="#dfd4cb" stroke-width="2"/></g>` : drum(p)).join('')}
   </svg>`;
 }

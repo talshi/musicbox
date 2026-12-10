@@ -35,12 +35,14 @@ function loadTheme() {
   }
 }
 
-const HAT_KEY = 'musicbox:drum-hat-open';
+const HAT_KEY = 'musicbox:drum-hat-lock';
 const HAT_SHORTCUTS = { KeyA: 'hh-open', KeyV: 'hh-closed' };
 
 function loadHatState() {
-  try { return localStorage.getItem(HAT_KEY) === 'true'; }
-  catch { return false; }
+  try {
+    const saved = localStorage.getItem(HAT_KEY);
+    return saved === 'open' ? true : saved === 'closed' ? false : null;
+  } catch { return null; }
 }
 
 const slotById = Object.fromEntries(SLOTS.map((s) => [s.id, s]));
@@ -51,7 +53,9 @@ export class DrumsView {
     this.settings = this.#loadSettings();
     this.theme = loadTheme();
     this.layout = loadLayout();
-    this.hatOpen = loadHatState();
+    this.hatLock = loadHatState();
+    this.hatPointers = new Set();
+    this.hatKeys = new Set();
     this.hitTimers = new Map();
     this.expanded = false;
     this.loader = new PackLoader();
@@ -100,7 +104,10 @@ export class DrumsView {
       </div>
       <div class="kit-stage-wrap">
         <div class="kit-stage" id="kit-stage" dir="ltr"><div class="kit-art-host">${renderKit(this.theme)}</div>${pieces}
-          <button type="button" class="kit-hat-toggle" aria-pressed="false"><span class="kit-hat-lamp" aria-hidden="true"></span><span class="kit-hat-text"></span></button>
+          <div class="kit-hat-controls">
+            <button type="button" class="kit-hat-toggle" aria-pressed="false"><span class="kit-hat-lamp" aria-hidden="true"></span><span class="kit-hat-text"></span></button>
+            <button type="button" class="kit-hat-lock" aria-pressed="false"></button>
+          </div>
         </div>
       </div>
       <div class="kit-rotate-hint" data-s="rotateForDrums"></div>
@@ -154,11 +161,8 @@ export class DrumsView {
     this.art = view.querySelector(".kit-art-host");
     this.hatButton = this.stage.querySelector('.kit-hat-toggle');
     this.hatTarget = this.stage.querySelector('button[data-slot="hi-hat"]');
-    this.hatButton.addEventListener('click', () => {
-      this.hatOpen = !this.hatOpen;
-      try { localStorage.setItem(HAT_KEY, String(this.hatOpen)); } catch { /* works for this visit */ }
-      this.#syncHat();
-    });
+    this.hatLockButton = this.stage.querySelector('.kit-hat-lock');
+    this.#bindHat();
     this.stage.classList.toggle('kit-mirrored', this.layout === 'right');
     this.layoutSelect = view.querySelector('#kit-layout-select');
     this.layoutSelect.value = this.layout;
@@ -247,12 +251,76 @@ export class DrumsView {
     }
   }
 
+  get hatOpen() {
+    return this.hatLock ?? (this.hatPointers.size > 0 || this.hatKeys.size > 0);
+  }
+
+  #bindHat() {
+    const pedal = this.hatButton;
+    pedal.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      this.hatPointers.add(e.pointerId);
+      pedal.setPointerCapture(e.pointerId);
+      this.#syncHat();
+    });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      pedal.addEventListener(event, e => {
+        if (this.hatPointers.delete(e.pointerId)) this.#syncHat();
+      });
+    }
+    pedal.addEventListener('contextmenu', e => e.preventDefault());
+    for (const event of ['keydown', 'keyup']) {
+      pedal.addEventListener(event, e => {
+        if (e.code !== 'Space' && e.code !== 'Enter') return;
+        e.preventDefault();
+        if (event === 'keydown') this.hatKeys.add(e.code);
+        else this.hatKeys.delete(e.code);
+        this.#syncHat();
+      });
+    }
+    pedal.addEventListener('blur', () => {
+      this.hatKeys.clear();
+      this.#syncHat();
+    });
+    this._clearHatHold = () => {
+      this.hatPointers.clear();
+      this.hatKeys.clear();
+      this.#syncHat();
+    };
+    window.addEventListener('blur', this._clearHatHold);
+    const toggleLock = () => {
+      this.hatLock = this.hatLock === null ? this.hatOpen : null;
+      try {
+        if (this.hatLock === null) localStorage.removeItem(HAT_KEY);
+        else localStorage.setItem(HAT_KEY, this.hatLock ? 'open' : 'closed');
+      } catch { /* works for this visit */ }
+      this.#syncHat();
+    };
+    // Lock on touch contact so the current state is captured even if both
+    // fingers lift together. The click path covers mouse and keyboard.
+    this.hatLockButton.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return;
+      e.preventDefault();
+      toggleLock();
+    });
+    this.hatLockButton.addEventListener('click', e => {
+      if (e.pointerType !== 'touch') toggleLock();
+    });
+  }
+
   #syncHat() {
-    const state = t(this.hatOpen ? 'hatOpen' : 'hatClosed');
-    this.stage.classList.toggle('kit-hat-open', this.hatOpen);
-    this.hatButton.setAttribute('aria-pressed', String(this.hatOpen));
-    this.hatButton.setAttribute('aria-label', t('hatLatch'));
+    const open = this.hatOpen;
+    const locked = this.hatLock !== null;
+    const state = t(open ? 'hatOpen' : 'hatClosed');
+    this.stage.classList.toggle('kit-hat-open', open);
+    this.hatButton.setAttribute('aria-pressed', String(open));
+    this.hatButton.setAttribute('aria-label', t('hatHold'));
+    this.hatButton.title = t('hatHold');
     this.hatButton.querySelector('.kit-hat-text').textContent = state;
+    this.hatLockButton.setAttribute('aria-pressed', String(locked));
+    this.hatLockButton.setAttribute('aria-label', t('hatLock'));
+    this.hatLockButton.title = t(locked ? 'hatUnlock' : 'hatLock');
+    this.hatLockButton.innerHTML = locked ? ICONS.lock : ICONS.unlock;
     this.hatTarget.querySelector('.kit-label').textContent = t('hatName');
     this.hatTarget.setAttribute('aria-label', `${t('hatName')} (${state})`);
   }
@@ -432,6 +500,7 @@ export class DrumsView {
   destroy() {
     if (this.expanded) this.#exitExpanded();
     document.removeEventListener('fullscreenchange', this._onFullscreenChange);
+    window.removeEventListener('blur', this._clearHatHold);
     this.loader.clear();
     this.recordBar?.destroy();
     for (const timer of this.hitTimers.values()) clearTimeout(timer);
