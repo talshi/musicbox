@@ -33,6 +33,7 @@ export const ICONS = {
       '<path d="M12 14V4M8 8l4-4 4 4"/>'
   ),
   back: svg('<path d="M9 6l6 6-6 6"/>'),
+  learn: svg('<path d="M3 5h5a4 4 0 0 1 4 4v12a4 4 0 0 0-4-4H3zm18 0h-5a4 4 0 0 0-4 4v12a4 4 0 0 1 4-4h5z"/>'),
   song: svg(
     '<path d="M9 18V5l12-2v13"/>' +
       '<circle cx="6" cy="18" r="3"/>' +

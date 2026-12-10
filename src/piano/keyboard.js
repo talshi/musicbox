@@ -60,10 +60,11 @@ export class PianoKeyboard {
    * @param {{onNoteOn(midi:number, velocity:number):void,
    *          onNoteOff(midi:number):void}} handlers
    */
-  constructor(scrollEl, minimapEl, handlers) {
+  constructor(scrollEl, minimapEl, handlers, { lesson = false } = {}) {
     this.scrollEl = scrollEl;
     this.minimapEl = minimapEl;
     this.handlers = handlers;
+    this.lesson = lesson;
 
     this.whiteWidth = 44;
     this.labelMode = "off"; // "off" | "latin" | "hebrew"
@@ -90,7 +91,8 @@ export class PianoKeyboard {
 
     // White keys: flex row. Black keys: absolutely positioned above them.
     let whiteIndex = 0;
-    for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) {
+    const min = this.lesson ? 59 : MIDI_MIN, max = this.lesson ? 72 : MIDI_MAX;
+    for (let midi = min; midi <= max; midi++) {
       if (isBlack(midi)) continue;
       const key = document.createElement("div");
       key.className = "key white";
@@ -102,7 +104,7 @@ export class PianoKeyboard {
     }
 
     whiteIndex = 0;
-    for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) {
+    for (let midi = min; midi <= max; midi++) {
       if (isBlack(midi)) {
         const key = document.createElement("div");
         key.className = "key black";
@@ -120,8 +122,13 @@ export class PianoKeyboard {
 
     this.scrollEl.appendChild(kb);
     this.keyboardEl = kb;
-    this.#buildMinimapKeys();
-    this.setWhiteWidth(this.#defaultWhiteWidth(), { centerMidi: BASE_MIDI });
+    if (this.lesson) {
+      kb.classList.add("lesson-keyboard");
+      kb.style.setProperty("--lesson-white-keys", String(whiteIndex));
+    } else {
+      this.#buildMinimapKeys();
+      this.setWhiteWidth(this.#defaultWhiteWidth(), { centerMidi: BASE_MIDI });
+    }
   }
 
   #makeLabel(midi) {
@@ -192,6 +199,7 @@ export class PianoKeyboard {
    * the badges — and what A-K play — follow.
    */
   #updateAnchor() {
+    if (this.lesson) return;
     const viewLeft = this.scrollEl.scrollLeft;
     let anchor = null;
     for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) {
@@ -250,7 +258,7 @@ export class PianoKeyboard {
 
   #syncMinimap() {
     const { scrollLeft, clientWidth, scrollWidth } = this.scrollEl;
-    if (!scrollWidth) return;
+    if (!scrollWidth || !this.minimapViewport) return;
     this.minimapViewport.style.left = `${(scrollLeft / scrollWidth) * 100}%`;
     this.minimapViewport.style.width = `${(clientWidth / scrollWidth) * 100}%`;
   }
@@ -325,6 +333,7 @@ export class PianoKeyboard {
     kb.addEventListener("pointerup", release);
     kb.addEventListener("pointercancel", release);
 
+    if (this.lesson) return;
     // Desktop trackpad: ctrl+wheel is a pinch gesture → zoom; wheel = scroll.
     this.scrollEl.addEventListener(
       "wheel",
@@ -342,12 +351,14 @@ export class PianoKeyboard {
       this.#syncMinimap();
       this.#updateAnchor();
     }, { passive: true });
-    new ResizeObserver(() => this.#syncMinimap()).observe(this.scrollEl);
+    this.resizeObserver = new ResizeObserver(() => this.#syncMinimap());
+    this.resizeObserver.observe(this.scrollEl);
   }
 
   // ---------- minimap: drag to scroll, pinch to zoom ----------
 
   #bindMinimap() {
+    if (this.lesson) return;
     const map = this.minimapEl;
     const gestures = new Map(); // pointerId → clientX
     let pinchStartDist = 0;
@@ -404,6 +415,7 @@ export class PianoKeyboard {
       if (event.repeat || event.target.matches("input, select, textarea")) return;
       const code = event.code;
       if (code === "KeyZ" || code === "KeyX") {
+        if (this.lesson) return;
         // Octave navigation: scroll the view one octave; the anchor follows.
         const octavePx = 7 * this.whiteWidth;
         this.scrollEl.scrollLeft += code === "KeyX" ? octavePx : -octavePx;
@@ -413,7 +425,7 @@ export class PianoKeyboard {
       const offset = KEY_MAP[code];
       if (offset == null) return;
       const midi = this.anchorMidi + offset;
-      if (midi < MIDI_MIN || midi > MIDI_MAX || this.heldKeys.has(code)) return;
+      if (!this.keysByMidi.has(midi) || this.heldKeys.has(code)) return;
       this.heldKeys.set(code, midi);
       this.#noteOn(midi, 96);
     };
@@ -500,8 +512,16 @@ export class PianoKeyboard {
     this.#renderKidDots();
   }
 
+  setLessonNote(midi, demo = false) {
+    for (const [number, key] of this.keysByMidi) {
+      key.classList.toggle("lesson-target", number === midi && !demo);
+      key.classList.toggle("lesson-demo-key", number === midi && demo);
+    }
+  }
+
   /** Remove window-level listeners when the view is torn down. */
   destroy() {
+    this.resizeObserver?.disconnect();
     window.removeEventListener("keydown", this._onKeyDown);
     window.removeEventListener("keyup", this._onKeyUp);
   }

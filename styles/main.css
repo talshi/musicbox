@@ -1534,3 +1534,58 @@ body {
   font-size: 12px;
   padding: 2px 10px;
 }
+
+/* ---------- piano lessons ---------- */
+.learn-view { height: 100%; min-width: 0; overflow: auto; background: #151821; }
+.learn-list { max-width: 740px; margin: auto; padding: clamp(14px, 4.5vw, 48px); }
+.learn-intro { background: radial-gradient(ellipse at top right, #2b4481, #202943 56%); border: 1px solid #3d5081; border-radius: 20px; padding: clamp(16px, 4vw, 32px); }
+.learn-intro h1, .learn-practice-head h1 { font-size: clamp(23px, 4vw, 35px); margin: 0; }
+.learn-intro > p:not(.learn-kicker), .learn-instruction { color: #c4ccdf; line-height: 1.45; margin: 6px 0 16px; }
+.learn-kicker { color: #b1c9ff; direction: ltr; text-align: end; font-size: 11px; letter-spacing: .14em; margin: 0 0 8px; }
+.learn-continue { min-height: 44px; }
+.learn-lessons { display: grid; gap: 8px; padding: 0; margin-block: 14px; list-style: none; }
+.learn-card { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 57px; padding: 8px 12px; text-align: start; border: 1px solid #343b50; border-radius: 12px; background: #202534; color: var(--text); font: inherit; cursor: pointer; }
+.learn-card:hover, .learn-card:focus-visible { border-color: #8ab0fb; }
+.learn-number { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 8px; background: #293859; color: #bad0ff; font-variant-numeric: tabular-nums; }
+.learn-card-name { flex: 1; font-weight: 650; }
+.learn-card-state, .learn-practice-nav > span { color: #aebbd4; font-size: 12px; }
+.learn-backup, .learn-practice-nav, .learn-actions, .learn-note-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.learn-backup, .learn-practice-nav { justify-content: space-between; }
+.learn-backup > span, .learn-status { color: #b1b9ca; font-size: 13px; }
+.learn-status:empty { display: none; }
+.learn-practice { display: flex; flex-direction: column; min-height: 100%; width: min(100%, 980px); margin-inline: auto; padding: clamp(8px, 2vw, 22px); }
+.learn-practice-head { padding: 8px 12px; border: 1px solid #343b50; background: #202534; border-radius: 14px 14px 0 0; }
+.learn-practice-head h1 { margin-top: 6px; }
+.learn-instruction { margin-bottom: 7px; }
+.learn-view .chip-btn { min-height: 44px; padding-inline: 9px; }
+.learn-view .chip-btn[aria-pressed=true] { border-color: #88aeff; background: #344e81; color: #fff; }
+.learn-note-row { margin-top: 6px; gap: 4px 10px; }
+.learn-notes { display: flex; list-style: none; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; }
+.learn-notes li { display: grid; place-items: center; min-width: 31px; min-height: 31px; border-radius: 7px; background: #141a29; border: 1px solid #47516b; color: #d5dcef; font-size: 13px; padding-inline: 3px; }
+.learn-notes .is-next, .learn-notes .is-demo { background: #abffda; border-color: #abffda; color: #142b23; font-weight: 700; }
+.learn-notes .is-done { background: #294637; border-color: #486955; color: #dafbe9; }
+.learn-feedback { margin: 4px 0; color: #c8f6df; font-size: 13px; }
+.learn-piano-host { flex: 1; min-height: 142px; position: relative; display: flex; flex-direction: column; }
+.piano-for-lesson { flex: 1; min-height: 142px; }
+.piano-for-lesson .piano-toolbar[hidden], .piano-for-lesson .minimap[hidden] { display: none; }
+.keyboard.lesson-keyboard { --white-w: calc(100% / var(--lesson-white-keys)); width: 100%; }
+.lesson-keyboard .lesson-target { box-shadow: inset 0 0 0 3px #197e63; background: #d0f8e8; }
+.lesson-keyboard .lesson-demo-key { background: #a9c9ff; box-shadow: inset 0 0 0 3px #4276cf; }
+@media (max-width: 400px) {
+  .learn-view .chip-btn { padding-inline: 7px; font-size: 12px; }
+  .nav-tab { min-width: 0; padding-inline: 2px; font-size: 10px; }
+  .nav-tab svg { width: 20px; height: 20px; }
+  .side-nav { gap: 2px; padding-inline: 4px; }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .learn-practice { padding: 4px; }
+  .learn-practice-head { padding-block: 4px; }
+  .learn-practice-head h1 { font-size: 22px; margin-top: 0; }
+  .learn-note-row, .learn-instruction { margin-block: 2px; }
+}
+.learn-piano-host > .piano-for-lesson { position: absolute; inset: 0; }
+@media (min-width: 701px) and (max-height: 480px) {
+  body:has(.learn-view) .side-nav { padding-block: 4px; gap: 2px; }
+  body:has(.learn-view) .nav-tab { padding-block: 5px; gap: 2px; }
+  body:has(.learn-view) .nav-tab svg { width: 21px; height: 21px; }
+}

@@ -27,8 +27,11 @@ const DEFAULT_SETTINGS = {
 };
 
 export class PianoView {
-  constructor(container) {
+  constructor(container, { lesson = false, onLessonNote, onAudioState } = {}) {
     this.container = container;
+    this.lesson = lesson;
+    this.onLessonNote = onLessonNote;
+    this.onAudioState = onAudioState;
     this.settings = this.#loadSettings();
     this.sustain = false;
     this.audioReady = false;
@@ -131,6 +134,11 @@ export class PianoView {
       </div>
     `;
     this.container.appendChild(view);
+    if (this.lesson) {
+      view.classList.add("piano-for-lesson");
+      view.querySelector(".piano-toolbar").hidden = true;
+      view.querySelector("#minimap").hidden = true;
+    }
 
     this.volumePop = view.querySelector("#volume-pop");
     this.volumeSlider = view.querySelector("#volume-slider");
@@ -144,9 +152,12 @@ export class PianoView {
 
     const scrollEl = view.querySelector("#keyboard-scroll");
     this.keyboard = new PianoKeyboard(scrollEl, view.querySelector("#minimap"), {
-      onNoteOn: (midi, velocity) => this.#noteOn(midi, velocity),
+      onNoteOn: (midi, velocity) => {
+        this.#noteOn(midi, velocity);
+        if (this.audioReady) this.onLessonNote?.(midi);
+      },
       onNoteOff: (midi) => this.#noteOff(midi),
-    });
+    }, { lesson: this.lesson });
 
     this.#bindToolbar(view);
     this.#bindSettings(view);
@@ -298,6 +309,7 @@ export class PianoView {
     setMasterVolume(this.settings.volume);
     this.piano?.dispose();
     this.audioReady = false;
+    this.onAudioState?.(false);
     this.loadFailed = false;
     this.startBtn.disabled = true;
     this.startBtn.textContent = t('startPlaying');
@@ -314,6 +326,7 @@ export class PianoView {
     piano.load.then(() => {
       if (this.piano !== piano) return;
       this.audioReady = true;
+      this.onAudioState?.(true);
       this.startBtn.disabled = false;
       this.loadingEl.classList.add('hidden');
     }).catch(() => {
@@ -323,6 +336,12 @@ export class PianoView {
       this.startBtn.textContent = t('retrySounds');
       this.startBtn.disabled = false;
     });
+  }
+
+  previewNote(midi) {
+    if (!this.audioReady) return () => {};
+    unlockAudio();
+    return this.piano.start({ note: midi, velocity: 86 });
   }
 
   #noteOn(midi, velocity) {

@@ -132,7 +132,7 @@ export async function getAllLessons() {
 // Merge one lesson's progress: a best score and star count only ever rise,
 // and a lesson's completion date is sticky once set. `status` is taken as
 // given (unlocking and resetting are deliberate caller decisions).
-export async function saveLessonProgress({ lessonId, status, score = null, stars = null, completedAt = null }) {
+export async function saveLessonProgress({ lessonId, status, score = null, stars = null, completedAt = null, checkpoint }) {
   if (typeof lessonId !== "string" || !lessonId) throw new Error("lessonId required");
   if (status != null && !LESSON_STATUS.includes(status)) throw new Error(`bad status: ${status}`);
   const d = await db();
@@ -147,6 +147,7 @@ export async function saveLessonProgress({ lessonId, status, score = null, stars
         bestScore: Math.max(prev.bestScore ?? -Infinity, score ?? -Infinity),
         stars: Math.max(prev.stars ?? 0, stars ?? 0),
         completedAt: prev.completedAt ?? (status === "completed" ? completedAt ?? Date.now() : null),
+        checkpoint: checkpoint === undefined ? prev.checkpoint ?? null : checkpoint,
       };
       if (next.bestScore === -Infinity) next.bestScore = null;
       store.put(next);
@@ -270,10 +271,11 @@ export async function importProgress(payload) {
         const prev = getReq.result ?? {};
         const next = {
           lessonId: l.lessonId,
-          status: l.status ?? prev.status ?? "unlocked",
+          status: prev.status === "completed" || l.status === "completed" ? "completed" : l.status ?? prev.status ?? "unlocked",
           bestScore: Math.max(prev.bestScore ?? -Infinity, l.bestScore ?? -Infinity),
           stars: Math.max(prev.stars ?? 0, l.stars ?? 0),
           completedAt: prev.completedAt ?? l.completedAt ?? null,
+          checkpoint: (l.checkpoint?.at ?? 0) > (prev.checkpoint?.at ?? 0) ? l.checkpoint : prev.checkpoint ?? null,
         };
         if (next.bestScore === -Infinity) next.bestScore = null;
         lessonStore.put(next);

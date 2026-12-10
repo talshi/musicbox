@@ -6,6 +6,7 @@ import { PianoView } from "./piano/piano-view.js";
 import { PadsView } from "./pads/pads-view.js";
 import { DrumsView } from "./drums/drums-view.js";
 import { SongsView } from "./songs/songs-view.js";
+import { LearnView } from "./learn/learn-view.js";
 import { APP_VERSION } from "./version.js";
 import { Metronome } from "./audio/metronome.js";
 
@@ -13,6 +14,7 @@ const TABS = [
   { id: "piano", icon: ICONS.piano, labelKey: "navPiano", enabled: true },
   { id: "pads", icon: ICONS.pads, labelKey: "navPads", enabled: true },
   { id: "drums", icon: ICONS.drums, labelKey: "navDrums", enabled: true },
+  { id: "learn", icon: ICONS.learn, labelKey: "navLearn", enabled: true },
   { id: "songs", icon: ICONS.song, labelKey: "navSongs", enabled: true },
 ];
 
@@ -60,6 +62,7 @@ function showTab(id) {
   if (id === "piano") currentView = new PianoView(main);
   if (id === "pads") currentView = new PadsView(main);
   if (id === "drums") currentView = new DrumsView(main);
+  if (id === "learn") currentView = new LearnView(main);
   if (id === "songs") currentView = new SongsView(main);
   if (currentView) currentView.onLanguageChange = applyLanguage;
   buildNav();
