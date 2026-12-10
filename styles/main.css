@@ -1589,3 +1589,39 @@ body {
   body:has(.learn-view) .nav-tab { padding-block: 5px; gap: 2px; }
   body:has(.learn-view) .nav-tab svg { width: 21px; height: 21px; }
 }
+
+/* Keep the active instruction and keyboard in view; extras float over the
+   keyboard only on request rather than taking its space. */
+.learn-practice-head { position: relative; z-index: 1; padding: 4px 12px 10px; }
+.learn-practice-nav { flex-wrap: nowrap; }
+.learn-back, .learn-help summary {
+  display: inline-flex; align-items: center; min-height: 44px; gap: 6px;
+  background: none; border: 0; padding: 0 4px; color: #bed0f3; cursor: pointer;
+  font: 600 13px var(--font); list-style: none;
+}
+.learn-help summary::-webkit-details-marker { display: none; }
+.learn-help summary::before {
+  content: "?"; display: grid; place-items: center; width: 17px; height: 17px;
+  border: 1px solid #8297c1; border-radius: 50%; font-size: 11px;
+}
+.learn-practice-context { margin: 0 4px 5px; color: #aebbd4; font-size: 12px; line-height: 1.3; }
+.learn-current { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-inline: 4px; }
+.learn-current h1.learn-feedback { margin: 0; font-size: clamp(24px, 5vw, 39px); line-height: 1.15; color: #ddffee; }
+.learn-current h1:focus { outline: none; }
+.learn-step { color: #aebbd4; font-size: 12px; white-space: nowrap; }
+.learn-progress { display: block; width: calc(100% - 8px); height: 4px; margin: 9px 4px 0; accent-color: #8adeb7; border: none; }
+.learn-progress::-webkit-progress-bar { background: #36425a; border-radius: 10px; }
+.learn-progress::-webkit-progress-value { background: #8adeb7; border-radius: 10px; }
+.learn-help-panel {
+  position: absolute; inset-inline-end: 6px; top: 44px; width: min(355px, calc(100% - 12px));
+  padding: 10px; background: #262f45; border: 1px solid #64769e; border-radius: 12px;
+  box-shadow: 0 8px 26px #0c0f1dc4;
+}
+.learn-help-panel .learn-actions { margin-top: 8px; }
+.learn-help-panel .learn-notes li { min-width: 27px; min-height: 27px; }
+.learn-next-lesson { margin-inline-start: auto; }
+@media (max-width: 400px) {
+  .learn-practice { padding: 4px; }
+  .learn-current .learn-next-lesson { min-height: 44px; }
+}
+.learn-piano-host { isolation: isolate; }

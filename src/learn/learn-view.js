@@ -11,7 +11,7 @@ let saveQueue = Promise.resolve();
 export class LearnView {
   constructor(container) {
     this.container = container;
-    this.hints = { colors: true, fingers: true };
+    this.hints = { colors: false, fingers: false };
     this.progress = new Map();
     this.pulse = new Metronome();
     this.pulse.setBpm(60);
@@ -20,6 +20,8 @@ export class LearnView {
     container.append(this.screen);
     this.#showList();
   }
+
+  #onOutsideHelp;
 
   applyStrings() { /* Language is chosen in the existing instrument settings. */ }
 
@@ -113,15 +115,23 @@ export class LearnView {
     this.startedAt = performance.now();
     this.screen.innerHTML = `<div class="learn-practice">
       <header class="learn-practice-head">
-        <div class="learn-practice-nav"><button type="button" class="chip-btn learn-back">${t('learnBack')}</button><span>${t('learnLessonNumber', LESSONS.indexOf(lesson) + 1)}</span></div>
-        <h1>${t(lesson.title)}</h1><p class="learn-instruction">${t(lesson.hint)}</p>
-        <div class="learn-actions"><button type="button" class="chip-btn learn-demo" disabled>${t('learnDemo')}</button>
-          <button type="button" class="chip-btn learn-pulse" aria-pressed="false">${t('learnPulse')}</button>
-          <button type="button" class="chip-btn learn-colors" aria-pressed="${this.hints.colors}">${t('learnColors')}</button>
-          <button type="button" class="chip-btn learn-fingers" aria-pressed="${this.hints.fingers}">${t('learnFingers')}</button>
+        <div class="learn-practice-nav"><button type="button" class="learn-back">${t('learnCourseBack')}</button>
+          <details class="learn-help"><summary>${t('learnHelp')}</summary>
+            <div class="learn-help-panel">
+              <p class="learn-instruction">${t(lesson.hint)}</p>
+              <ol class="learn-notes" dir="ltr" aria-label="${t('learnSequence')}"></ol>
+              <div class="learn-actions"><button type="button" class="chip-btn learn-demo" disabled>${t('learnDemo')}</button>
+                <button type="button" class="chip-btn learn-pulse" aria-pressed="false">${t('learnPulse')}</button>
+                <button type="button" class="chip-btn learn-colors" aria-pressed="${this.hints.colors}">${t('learnColors')}</button>
+                <button type="button" class="chip-btn learn-fingers" aria-pressed="${this.hints.fingers}">${t('learnFingers')}</button>
+              </div>
+            </div>
+          </details>
         </div>
-        <div class="learn-note-row"><ol class="learn-notes" dir="ltr" aria-label="${t('learnSequence')}"></ol>
-          <p class="learn-feedback" role="status"></p></div><p class="learn-status" role="status"></p>
+        <p class="learn-practice-context">${t('learnLessonNumber', LESSONS.indexOf(lesson) + 1)} <span aria-hidden="true">·</span> ${t(lesson.title)}</p>
+        <div class="learn-current"><h1 class="learn-feedback" aria-live="polite" aria-atomic="true"></h1><span class="learn-step"></span></div>
+        <progress class="learn-progress" max="${lesson.notes.length}" aria-label="${t('learnStepProgress')}"></progress>
+        <p class="learn-status" role="status"></p>
       </header><div class="learn-piano-host"></div>
     </div>`;
     const q = sel => this.screen.querySelector(sel);
@@ -130,21 +140,37 @@ export class LearnView {
     this.demoButton = q('.learn-demo');
     this.pulseButton = q('.learn-pulse');
     this.notes = q('.learn-notes');
+    this.help = q('.learn-help');
+    this.step = q('.learn-step');
+    this.progressBar = q('.learn-progress');
+    this.#onOutsideHelp = e => { if (this.help.open && !this.help.contains(e.target)) this.help.open = false; };
+    document.addEventListener('pointerdown', this.#onOutsideHelp);
+    this.help.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && this.help.open) {
+        this.help.open = false;
+        this.help.querySelector('summary').focus();
+      }
+    });
     this.piano = new PianoView(q('.learn-piano-host'), {
       lesson: true,
       onLessonNote: midi => this.#played(midi),
       onAudioState: ready => { this.demoButton.disabled = !ready; },
     });
     this.piano.keyboard.setLabelMode(getLanguage() === 'he' ? 'hebrew' : 'latin');
+    this.piano.keyboard.setShortcutHints(!matchMedia('(pointer: coarse)').matches);
     this.piano.keyboard.setKeyColors(this.hints.colors);
     this.piano.keyboard.setFiveFinger(this.hints.fingers);
     q('.learn-back').onclick = () => this.#showList(true);
-    this.demoButton.onclick = () => this.demoPlaying ? this.#endDemo() : this.#demo();
+    this.demoButton.onclick = () => {
+      if (this.demoPlaying) this.#endDemo();
+      else { this.help.open = false; this.#demo(); }
+    };
     this.pulseButton.onclick = () => {
       if (this.pulse.running) this.pulse.stop();
       else {
         this.#endDemo();
         this.pulse.start();
+        this.help.open = false;
       }
       this.pulseButton.setAttribute('aria-pressed', String(this.pulse.running));
     };
@@ -157,7 +183,8 @@ export class LearnView {
       };
     }
     this.#paintNotes();
-    q('.learn-back').focus({ preventScroll: true });
+    this.feedback.tabIndex = -1;
+    this.feedback.focus({ preventScroll: true });
   }
 
   #label(midi) { return NOTE_LABELS[getLanguage()][midi]; }
@@ -165,6 +192,8 @@ export class LearnView {
   #paintNotes(demoIndex) {
     if (!this.lesson) return;
     const notes = this.lesson.notes;
+    this.progressBar.value = this.index;
+    this.step.textContent = t('learnStepCount', Math.min(this.index + 1, notes.length), notes.length);
     this.notes.replaceChildren(...notes.map((midi, i) => {
       const item = document.createElement('li');
       item.textContent = this.#label(midi);
@@ -208,6 +237,9 @@ export class LearnView {
     button.className = 'chip-btn learn-next-lesson';
     button.textContent = t(next ? 'learnNextLesson' : 'learnBack');
     button.onclick = () => next ? this.#start(next) : this.#showList(true);
+    this.help.open = false;
+    this.help.hidden = true;
+    this.step.hidden = true;
     this.feedback.after(button);
   }
 
@@ -241,6 +273,7 @@ export class LearnView {
 
   #closePractice() {
     this.#endDemo();
+    document.removeEventListener('pointerdown', this.#onOutsideHelp);
     this.pulse.stop();
     this.piano?.destroy();
     this.piano = null;
