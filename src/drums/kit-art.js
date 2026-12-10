@@ -66,7 +66,7 @@ function cymbal({ x, y, rx, ry, slot }) {
 
 export function renderKit(themeId) {
   const theme = THEMES.find(t => t.id === themeId) ?? THEMES[0];
-  return `<svg class="kit-art" aria-hidden="true" viewBox="0 0 1000 625" xmlns="http://www.w3.org/2000/svg">
+  return `<svg class="kit-art" aria-hidden="true" viewBox="0 0 1000 625" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <radialGradient id="kit-bg" cx="50%" cy="22%" r="85%"><stop stop-color="${theme.room}"/><stop offset="1" stop-color="${theme.floor}"/></radialGradient>
       <radialGradient id="kit-lit"><stop stop-color="${theme.glow}" stop-opacity=".28"/><stop offset="1" stop-color="${theme.glow}" stop-opacity="0"/></radialGradient>

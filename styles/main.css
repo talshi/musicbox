@@ -786,13 +786,13 @@ body {
   justify-content: center;
   padding: 10px 14px 18px;
   min-height: 0;
+  container-type: size;
 }
 
-/* The stage keeps a fixed 16:10 box so piece positions stay coherent;
-   it is as large as the viewport allows. */
+/* Artwork and hit targets share the same stage proportions at each size. */
 .kit-stage {
   position: relative;
-  width: min(100%, calc((100dvh - 130px) * 1.6));
+  width: min(100%, calc(100cqh * 1.6));
   max-width: 1020px;
   aspect-ratio: 16 / 10;
   margin: auto;
@@ -805,17 +805,6 @@ body {
 }
 
 .kit-art-host, .kit-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.kit-theme { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-dim); }
-.kit-theme select {
-  min-height: 38px;
-  max-width: 145px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-}
 .kit-piece {
   position: absolute;
   left: var(--x);
@@ -852,9 +841,81 @@ body {
   .kit-piece:hover .kit-badge, .kit-piece:focus-visible .kit-badge { opacity: 1; }
 }
 @media (max-width: 490px) {
-  .kit-theme > span { display: none; }
-  .kit-theme select { max-width: 103px; }
   .kit-label { padding: 2px 3px; }
+}
+
+/* Native fullscreen when available, a safe-area-aware in-page view otherwise. */
+.drums-view.kit-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  height: 100dvh;
+  background: var(--bg);
+}
+.kit-expanded .kit-stage-wrap { padding: 2px 4px 5px; }
+.kit-expanded .kit-stage { max-width: 1400px; }
+.kit-rotate-hint { display: none; }
+.kit-settings-btn span { display: none; }
+
+/* The drums toolbar can reach the screen edge with viewport-fit=cover.
+   Reserve the cutout margins and keep the settings control on the first row. */
+.drums-view {
+  --kit-safe-top: env(safe-area-inset-top, 0px);
+  --kit-safe-right: env(safe-area-inset-right, 0px);
+  --kit-safe-left: env(safe-area-inset-left, 0px);
+  --kit-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+.drums-view.kit-expanded {
+  padding: var(--kit-safe-top) var(--kit-safe-right) var(--kit-safe-bottom) var(--kit-safe-left);
+}
+.drums-view .sheet {
+  padding-left: max(18px, var(--kit-safe-left));
+  padding-right: max(18px, var(--kit-safe-right));
+  padding-bottom: calc(18px + var(--kit-safe-bottom));
+}
+
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .drums-view .kit-stage-wrap { padding-inline: 4px; }
+  .drums-view .piano-toolbar { flex-wrap: wrap; gap: 5px; padding: 5px 6px; }
+  .drums-view:not(.kit-expanded) .piano-toolbar {
+    padding-top: calc(5px + var(--kit-safe-top));
+    padding-right: calc(6px + var(--kit-safe-right));
+    padding-left: calc(6px + var(--kit-safe-left));
+  }
+  .drums-view .kit-settings-btn { order: -1; width: auto; min-width: 44px; height: 44px; padding-inline: 7px; gap: 4px; flex-shrink: 0; }
+  .drums-view .kit-settings-btn span { display: inline; font: 600 11px var(--font); }
+  .drums-view .record-bar { margin-inline-start: 0; }
+  .drums-view .take-select { max-width: 90px; }
+  .kit-expanded .kit-rotate-hint {
+    display: block; text-align: center; color: var(--text-dim); padding: 12px;
+  }
+}
+
+/* Phones turned sideways have more width but much less height. Widen the
+   playfield instead of shrinking the upright board into the middle. */
+@media (max-height: 550px) and (orientation: landscape) {
+  body:has(.drums-view) .app { flex-direction: row; }
+  body:has(.drums-view) .side-nav {
+    order: 0;
+    flex: 0 0 54px;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 4px;
+    gap: 1px;
+  }
+  body:has(.drums-view) .nav-tab { flex: 0 0 auto; padding: 3px 0; font-size: 10px; }
+  body:has(.drums-view) .nav-tab svg { width: 18px; height: 18px; }
+  body:has(.drums-view) .nav-version { margin-top: auto; padding: 4px; }
+  .drums-view .piano-toolbar { min-height: 44px; padding-block: 2px; }
+  .drums-view:not(.kit-expanded) .piano-toolbar { padding-top: calc(2px + var(--kit-safe-top)); }
+  .drums-view .kit-settings-btn { min-width: 44px; height: 44px; flex-shrink: 0; }
+  .drums-view .kit-stage-wrap { padding: 0 4px 4px; }
+  .drums-view .kit-stage { width: min(100%, calc(100cqh * 2.3)); aspect-ratio: 2.3; }
+  body:not(:has(.kit-expanded)):has(.drums-view) .app {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
 }
 
 /* Version stamp at the bottom of the side nav. */

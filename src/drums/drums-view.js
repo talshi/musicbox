@@ -37,6 +37,7 @@ export class DrumsView {
     this.settings = this.#loadSettings();
     this.theme = loadTheme();
     this.hitTimers = new Map();
+    this.expanded = false;
     this.loader = new PackLoader();
     this.loadFailed = false;
     this.pack = getPack(this.settings.pack);
@@ -75,8 +76,8 @@ export class DrumsView {
       <div class="piano-toolbar">
         <button class="icon-btn" id="volume-btn" data-tooltip="">${ICONS.volume}</button>
         <div class="spacer"></div>
-        <label class="kit-theme"><span data-s="settingKitTheme"></span><select id="kit-theme-select" aria-label=""></select></label>
-        <button class="icon-btn" id="settings-btn" data-tooltip="">${ICONS.settings}</button>
+        <button type="button" class="icon-btn" id="kit-expand-btn" aria-pressed="false">${ICONS.expand}</button>
+        <button type="button" class="icon-btn kit-settings-btn" id="settings-btn" aria-haspopup="dialog" data-tooltip="">${ICONS.settings}<span data-s="settingsTitle"></span></button>
       </div>
       <div class="volume-pop" id="volume-pop" hidden>
         <input type="range" id="volume-slider" min="0" max="1" step="0.01" />
@@ -84,6 +85,7 @@ export class DrumsView {
       <div class="kit-stage-wrap">
         <div class="kit-stage" id="kit-stage" dir="ltr"><div class="kit-art-host">${renderKit(this.theme)}</div>${pieces}</div>
       </div>
+      <div class="kit-rotate-hint" data-s="rotateForDrums"></div>
       <div class="loading-overlay" id="loading">
         <div class="title" id="loading-title"></div>
         <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
@@ -96,6 +98,10 @@ export class DrumsView {
           <div class="setting-row">
             <div><div class="setting-name" data-s="settingPack"></div><div class="setting-hint" data-s="settingPackHint"></div></div>
             <select id="pack-select"></select>
+          </div>
+          <div class="setting-row">
+            <label class="setting-name" for="kit-theme-select" data-s="settingKitTheme"></label>
+            <select id="kit-theme-select"></select>
           </div>
           <div class="setting-row">
             <div class="setting-name" data-s="settingLanguage"></div>
@@ -117,6 +123,8 @@ export class DrumsView {
     this.startBtn = view.querySelector("#start-btn");
     this.sheet = view.querySelector("#settings-sheet");
     this.packSelect = view.querySelector("#pack-select");
+    this.view = view;
+    this.expandBtn = view.querySelector("#kit-expand-btn");
     this.stage = view.querySelector("#kit-stage");
     this.art = view.querySelector(".kit-art-host");
     this.themeSelect = view.querySelector("#kit-theme-select");
@@ -167,6 +175,8 @@ export class DrumsView {
     const q = (sel) => this.container.querySelector(sel);
     q("#volume-btn").dataset.tooltip = t("tooltipVolume");
     q("#settings-btn").dataset.tooltip = t("tooltipSettings");
+    q("#settings-btn").setAttribute("aria-label", t("tooltipSettings"));
+    this.packSelect.setAttribute("aria-label", t("settingPack"));
     q("#loading-title").textContent = t("loadingPack");
     this.startBtn.textContent = t(this.loadFailed ? "retrySounds" : "startPlaying");
     if (this.loadFailed) this.loadingCount.textContent = t("loadSoundsFailed");
@@ -174,6 +184,7 @@ export class DrumsView {
     for (const el of this.container.querySelectorAll("[data-s]")) {
       el.textContent = t(el.dataset.s);
     }
+    this.#syncExpandButton();
     const lang = document.documentElement.lang;
     this.themeSelect.setAttribute('aria-label', t('settingKitTheme'));
     for (const option of this.themeSelect.options) {
@@ -195,7 +206,53 @@ export class DrumsView {
     }
   }
 
+  #syncExpandButton() {
+    const label = t(this.expanded ? 'exitExpandedDrums' : 'expandDrums');
+    this.expandBtn.setAttribute('aria-label', label);
+    this.expandBtn.setAttribute('aria-pressed', String(this.expanded));
+    this.expandBtn.dataset.tooltip = label;
+    this.expandBtn.innerHTML = this.expanded ? ICONS.collapse : ICONS.expand;
+  }
+
+  #setExpanded(expanded) {
+    this.expanded = expanded;
+    this.view.classList.toggle('kit-expanded', expanded);
+    // Keep navigation out of the focus order while the fallback covers it.
+    const nav = document.getElementById('side-nav');
+    if (nav) nav.inert = expanded;
+    this.#syncExpandButton();
+  }
+
+  #exitExpanded() {
+    this.#setExpanded(false);
+    if (document.fullscreenElement === this.view) document.exitFullscreen?.().catch(() => {});
+  }
+
   #bindToolbar(view) {
+    this.expandBtn.addEventListener('click', () => {
+      if (this.expanded) {
+        this.#exitExpanded();
+        return;
+      }
+      this.#setExpanded(true);
+      // The in-page mode is usable immediately and remains available on
+      // browsers that do not support fullscreen on arbitrary elements.
+      if (document.fullscreenEnabled && view.requestFullscreen) {
+        view.requestFullscreen().then(() => {
+          if (!this.expanded && document.fullscreenElement === view) {
+            document.exitFullscreen?.().catch(() => {});
+          }
+        }).catch(() => {});
+      }
+    });
+    this._onFullscreenChange = () => {
+      if (document.fullscreenElement === view) this.hadNativeFullscreen = true;
+      else if (this.hadNativeFullscreen) {
+        this.hadNativeFullscreen = false;
+        this.#setExpanded(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', this._onFullscreenChange);
     this.volumeSlider.value = this.settings.volume;
     this.volumeSlider.addEventListener("input", () => {
       this.settings.volume = Number(this.volumeSlider.value);
@@ -289,6 +346,15 @@ export class DrumsView {
 
   #bindKeyboard() {
     this._onKeyDown = (event) => {
+      if (event.key === 'Escape' && this.expanded && this.sheet.classList.contains('open')) {
+        this.sheet.classList.remove('open');
+        return;
+      }
+      if (event.key === 'Escape' && this.expanded) {
+        this.#exitExpanded();
+        this.expandBtn.focus();
+        return;
+      }
       if (event.repeat || event.target.matches("input, select, textarea")) return;
       const index = KIT_PIECES.findIndex((p) => p.code === event.code);
       if (index === -1) return;
@@ -300,6 +366,8 @@ export class DrumsView {
   }
 
   destroy() {
+    if (this.expanded) this.#exitExpanded();
+    document.removeEventListener('fullscreenchange', this._onFullscreenChange);
     this.loader.clear();
     this.recordBar?.destroy();
     for (const timer of this.hitTimers.values()) clearTimeout(timer);

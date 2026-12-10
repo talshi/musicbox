@@ -22,6 +22,8 @@ export const ICONS = {
       '<path d="M3 12v4c0 1.7 4 3 9 3s9-1.3 9-3v-4"/>' +
       '<path d="M9 2.5 4.5 8M15 2.5 19.5 8"/>'
   ),
+  expand: svg('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>'),
+  collapse: svg('<path d="M3 8h5V3m13 5h-5V3M8 21v-5H3m13 5v-5h5"/>'),
   volume: svg(
     '<path d="M11 5 6 9H2v6h4l5 4z"/>' +
       '<path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'
