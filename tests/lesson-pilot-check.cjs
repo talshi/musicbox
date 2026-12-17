@@ -36,7 +36,7 @@ const transfer = [[72], [64, 62, 60], [67, 65, 64, 62, 60], [60, 64, 67, 62, 60]
 const keys = { 60: 'KeyA', 62: 'KeyS', 64: 'KeyD', 65: 'KeyF', 67: 'KeyG', 72: 'KeyK' };
 const phase = (page, state) => page.locator(`.learn-view[data-phase="${state}"]`).waitFor();
 const database = (page, operation, id) => page.evaluate(async ([operation, id]) => {
-  const progress = await import('/musicbox/src/learn/progress.js?v=0.14.0-rc.1');
+  const progress = await import('/musicbox/src/learn/progress.js?v=0.14.0');
   if (operation === 'seedOld') return progress.saveLessonProgress({ lessonId: id, status: 'completed', score: 100, checkpoint: { index: 1, at: 1 } });
   if (operation === 'attempts') return progress.getAttempts(id);
   return progress.getLesson(id);
@@ -142,7 +142,7 @@ async function main() {
     await phase(page, 'transfer');
     await tap(page, transfer[1][0]);
     await page.waitForFunction(async id => {
-      const progress = await import('/musicbox/src/learn/progress.js?v=0.14.0-rc.1');
+      const progress = await import('/musicbox/src/learn/progress.js?v=0.14.0');
       return (await progress.getLesson(id))?.checkpoint?.index === 1;
     }, ids[1]);
     await page.reload();
