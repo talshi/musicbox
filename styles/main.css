@@ -961,6 +961,7 @@ body {
 
 /* Version stamp at the bottom of the side nav. */
 .nav-version {
+  direction: ltr;
   margin-top: auto;
   padding: 8px;
   font-size: 11px;
@@ -1625,3 +1626,21 @@ body {
   .learn-current .learn-next-lesson { min-height: 44px; }
 }
 .learn-piano-host { isolation: isolate; }
+
+/* Lesson pilot: short concepts, one compact action row and an unlit transfer. */
+.learn-practice-head [hidden], .learn-concept:empty, .learn-step:empty { display: none; }
+.learn-concept { color: #d4dcef; margin: 4px 4px 0; line-height: 1.35; font-size: clamp(14px, 3vw, 17px); }
+.learn-task-actions { margin: 3px 4px 0; }
+.learn-task-actions:not(:has(button:not([hidden]))) { display: none; }
+.learn-start-practice, .learn-next-lesson { background: #355d55; border-color: #67a391; color: #f1fff9; }
+.learn-practice-head > .learn-notes { width: fit-content; margin: 4px 4px 0; }
+.learn-notes .is-current { border-color: #aacdf9; color: #f5f7ff; font-weight: 700; }
+.learn-practice .learn-next-lesson { margin-inline-start: 0; }
+.lesson-keyboard .key .finger { top: auto; bottom: 25%; }
+.lesson-keyboard .key:has(.pitch-dot) .label { bottom: 23px; }
+@media (max-height: 465px) and (orientation: landscape) {
+  .learn-practice-nav button, .learn-practice-nav summary { min-height: 35px; }
+  .learn-practice-head { padding-bottom: 5px; }
+  .learn-current h1.learn-feedback { font-size: 24px; }
+  .learn-progress { margin-top: 3px; }
+}

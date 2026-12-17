@@ -60,7 +60,7 @@ export class PianoKeyboard {
    * @param {{onNoteOn(midi:number, velocity:number):void,
    *          onNoteOff(midi:number):void}} handlers
    */
-  constructor(scrollEl, minimapEl, handlers, { lesson = false } = {}) {
+  constructor(scrollEl, minimapEl, handlers, { lesson = false, lessonRangeEnd = 72 } = {}) {
     this.scrollEl = scrollEl;
     this.minimapEl = minimapEl;
     this.handlers = handlers;
@@ -76,7 +76,7 @@ export class PianoKeyboard {
     this.keyColorsOn = false;
     this.fiveFingerOn = false;
 
-    this.#build();
+    this.#build(lessonRangeEnd);
     this.#bindPointerEvents();
     this.#bindMinimap();
     this.#bindComputerKeyboard();
@@ -84,14 +84,14 @@ export class PianoKeyboard {
 
   // ---------- rendering ----------
 
-  #build() {
+  #build(lessonRangeEnd) {
     const kb = document.createElement("div");
     kb.className = "keyboard";
     kb.dir = "ltr";
 
     // White keys: flex row. Black keys: absolutely positioned above them.
     let whiteIndex = 0;
-    const min = this.lesson ? 59 : MIDI_MIN, max = this.lesson ? 72 : MIDI_MAX;
+    const min = this.lesson ? 59 : MIDI_MIN, max = this.lesson ? lessonRangeEnd : MIDI_MAX;
     for (let midi = min; midi <= max; midi++) {
       if (isBlack(midi)) continue;
       const key = document.createElement("div");

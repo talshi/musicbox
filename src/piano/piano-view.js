@@ -27,7 +27,7 @@ const DEFAULT_SETTINGS = {
 };
 
 export class PianoView {
-  constructor(container, { lesson = false, onLessonNote, onAudioState } = {}) {
+  constructor(container, { lesson = false, lessonRangeEnd, onLessonNote, onAudioState } = {}) {
     this.container = container;
     this.lesson = lesson;
     this.onLessonNote = onLessonNote;
@@ -39,7 +39,7 @@ export class PianoView {
     this.heldNotes = new Map(); // midi → stop function (notes currently sounding)
     this.sustainedNotes = new Map(); // midi → stop function (key up, pedal down)
 
-    this.#build();
+    this.#build(lessonRangeEnd);
     this.#initAudio();
   }
 
@@ -57,7 +57,7 @@ export class PianoView {
 
   // ---------- DOM ----------
 
-  #build() {
+  #build(lessonRangeEnd) {
     this.container.innerHTML = "";
     const view = document.createElement("section");
     view.className = "piano-view";
@@ -157,7 +157,7 @@ export class PianoView {
         if (this.audioReady) this.onLessonNote?.(midi);
       },
       onNoteOff: (midi) => this.#noteOff(midi),
-    }, { lesson: this.lesson });
+    }, { lesson: this.lesson, lessonRangeEnd });
 
     this.#bindToolbar(view);
     this.#bindSettings(view);
